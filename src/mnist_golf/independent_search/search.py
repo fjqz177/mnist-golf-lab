@@ -18,6 +18,7 @@ from pathlib import Path
 
 import numpy as np
 
+from ..paths import default_output_path
 from .blocks import *  # noqa: F401,F403 - shared search engine and Dataset
 
 
@@ -64,11 +65,11 @@ def train(x, y, trial: int, outdir: Path) -> tuple[float, bytes]:
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("data", help="NPZ with x (N,57) features and y labels")
-    parser.add_argument("--outdir", default="artifacts/own_train")
+    parser.add_argument("--outdir", default=None, help="default: artifacts/own_train")
     parser.add_argument("--trials", type=int, default=4)
     parser.add_argument("--seed-offset", type=int, default=0)
     args = parser.parse_args(argv)
-    outdir = Path(args.outdir)
+    outdir = default_output_path(args.outdir, "artifacts", "own_train")
     outdir.mkdir(parents=True, exist_ok=True)
     data = np.load(args.data)
     trials: list[tuple[float, bytes, int]] = []
@@ -96,4 +97,3 @@ def main(argv: list[str] | None = None) -> None:
 
 if __name__ == "__main__":
     main()
-

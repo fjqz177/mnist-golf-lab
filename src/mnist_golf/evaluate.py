@@ -29,6 +29,7 @@ from .models import (
     predict_from_features,
     run_published_snippet,
 )
+from .paths import default_output_path
 
 
 def _accuracy(pred: np.ndarray, y: np.ndarray) -> tuple[int, int, float]:
@@ -41,24 +42,28 @@ def _sha256_text(text: str, encoding: str = "utf-8") -> str:
     return hashlib.sha256(text.encode(encoding)).hexdigest()
 
 
-def _find_trained_key(explicit: str | None) -> Path | None:
-    if explicit:
+def _find_trained_key(explicit: str | Path | None) -> Path | None:
+    if explicit is not None:
         path = Path(explicit)
-        return path if path.exists() else None
-    for candidate in [
-        repo_root() / "artifacts" / "own_train" / "key.bin",
-        repo_root() / "artifacts" / "independent_train" / "key.bin",
-    ]:
-        if candidate.exists():
-            return candidate
-    return None
+        if not path.is_file():
+            raise FileNotFoundError(f"Trained key not found: {path}")
+        return path
+    candidate = default_output_path(None, "artifacts", "own_train", "key.bin")
+    return candidate if candidate.is_file() else None
+
+
+def _read_trained_key(path: Path) -> bytes:
+    key = path.read_bytes()
+    if len(key) != 57:
+        raise ValueError(f"Trained key at {path} must be 57 bytes, got {len(key)}")
+    return key
 
 
 def evaluate(
     *,
     jelly_mode: str = "auto",
-    jelly_cache: str = "results/jelly_130_predictions.npy",
-    trained_key: str | None = None,
+    jelly_cache: str | Path | None = None,
+    trained_key: str | Path | None = None,
     jelly_progress: int = 1000,
 ) -> dict:
     x_train, y_train, x_test, y_test = load_mnist(default_data_dir())
@@ -151,9 +156,7 @@ def evaluate(
 
     # 130-byte Jelly-code-page program.
     jelly_info = describe_jelly()
-    cache = Path(jelly_cache)
-    if not cache.is_absolute():
-        cache = repo_root() / cache
+    cache = default_output_path(jelly_cache, "results", "jelly_130_predictions.npy")
     if jelly_mode == "skip":
         pass
     else:
@@ -192,34 +195,33 @@ def evaluate(
 
     trained = _find_trained_key(trained_key)
     if trained is not None:
-        key = trained.read_bytes()
-        if len(key) == 57:
-            w = byte_weight_matrix(key)
-            p_train = predict_from_features(f154_tr, w)
-            p_test = predict_from_features(f154_te, w)
-            tr_c, tr_n, tr_acc = _accuracy(p_train, y_train)
-            te_c, te_n, te_acc = _accuracy(p_test, y_test)
-            metrics["models"]["own_trained_154"] = {
-                "label": "Independent 57-byte search (this repository)",
-                "language": "Python + NumPy (same fixed feature map and codebook)",
-                "program_bytes": 154,
-                "key_bytes": 57,
-                "train_correct": tr_c,
-                "train_total": tr_n,
-                "train_accuracy_percent": tr_acc,
-                "test_correct": te_c,
-                "test_total": te_n,
-                "test_accuracy_percent": te_acc,
-                "key_utf8": key.decode("ascii"),
-                "key_path": str(trained.relative_to(repo_root()))
-                if trained.is_relative_to(repo_root())
-                else str(trained),
-                "source_note": (
-                    "Trained from scratch on the 60,000 training images using the "
-                    "independent MIT-adapted discrete search. Test split is used only "
-                    "for this evaluation. It does not reproduce Cranmer's original weights."
-                ),
-            }
+        key = _read_trained_key(trained)
+        w = byte_weight_matrix(key)
+        p_train = predict_from_features(f154_tr, w)
+        p_test = predict_from_features(f154_te, w)
+        tr_c, tr_n, tr_acc = _accuracy(p_train, y_train)
+        te_c, te_n, te_acc = _accuracy(p_test, y_test)
+        metrics["models"]["own_trained_154"] = {
+            "label": "Independent 57-byte search (this repository)",
+            "language": "Python + NumPy (same fixed feature map and codebook)",
+            "program_bytes": 154,
+            "key_bytes": 57,
+            "train_correct": tr_c,
+            "train_total": tr_n,
+            "train_accuracy_percent": tr_acc,
+            "test_correct": te_c,
+            "test_total": te_n,
+            "test_accuracy_percent": te_acc,
+            "key_utf8": key.decode("ascii"),
+            "key_path": str(trained.relative_to(repo_root()))
+            if trained.is_relative_to(repo_root())
+            else str(trained),
+            "source_note": (
+                "Trained from scratch on the 60,000 training images using the "
+                "independent MIT-adapted discrete search. Test split is used only "
+                "for this evaluation. It does not reproduce Cranmer's original weights."
+            ),
+        }
 
     metrics["comparability_notes"] = [
         "154 and 147 are ASCII Python+NumPy programs with identical feature family; 147 uses 54 features and 54 bytes of weights.",
@@ -233,9 +235,13 @@ def evaluate(
 
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output", default="results/metrics.json")
+    parser.add_argument("--output", default=None, help="default: results/metrics.json")
     parser.add_argument("--jelly", choices=["auto", "run", "skip"], default="auto")
-    parser.add_argument("--jelly-cache", default="results/jelly_130_predictions.npy")
+    parser.add_argument(
+        "--jelly-cache",
+        default=None,
+        help="default: results/jelly_130_predictions.npy",
+    )
     parser.add_argument("--trained-key", default=None)
     parser.add_argument("--jelly-progress", type=int, default=1000)
     args = parser.parse_args(argv)
@@ -245,9 +251,7 @@ def main(argv: list[str] | None = None) -> None:
         trained_key=args.trained_key,
         jelly_progress=args.jelly_progress,
     )
-    out = Path(args.output)
-    if not out.is_absolute():
-        out = repo_root() / out
+    out = default_output_path(args.output, "results", "metrics.json")
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(metrics, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"wrote {out}")

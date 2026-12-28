@@ -8,9 +8,9 @@ Requires the optional ``search`` dependency group (scikit-learn):
 from __future__ import annotations
 
 import json
-from pathlib import Path
 
 from .features import load_or_build_features
+from .paths import repo_path
 
 
 def main() -> None:
@@ -34,7 +34,7 @@ def main() -> None:
         "test_total": int(len(y_test)),
         "test_accuracy_percent": round(float(model.score(b, y_test) * 100), 4),
     }
-    path = Path("results/baseline_linear.json")
+    path = repo_path("results", "baseline_linear.json")
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(result, indent=2), encoding="utf-8")
     print(json.dumps(result, indent=2))

@@ -12,12 +12,12 @@ from __future__ import annotations
 
 import json
 import time
-from pathlib import Path
 
 import numpy as np
 
 from .features import load_or_build_features
 from .models import POWERS, TRAINABLE_BYTES
+from .paths import repo_path
 
 
 def softmax(x: np.ndarray, axis: int = -1) -> np.ndarray:
@@ -130,7 +130,7 @@ def main() -> None:
         "key_bytes": len(key),
         "elapsed_seconds": round(time.time() - start, 1),
     }
-    path = Path("results/relaxation_demo.json")
+    path = repo_path("results", "relaxation_demo.json")
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
     print(json.dumps(result, ensure_ascii=False, indent=2))

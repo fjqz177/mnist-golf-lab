@@ -13,11 +13,11 @@ Requires scikit-learn (optional ``search`` group):
 from __future__ import annotations
 
 import json
-from pathlib import Path
 
 import numpy as np
 
 from .data import load_mnist
+from .paths import repo_path
 
 
 def build_candidates(x: np.ndarray) -> dict[str, np.ndarray]:
@@ -93,7 +93,7 @@ def main() -> None:
         ),
         "candidates": rows,
     }
-    path = Path("results/formula_screening.json")
+    path = repo_path("results", "formula_screening.json")
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
     print("Top 8 formulas:")
