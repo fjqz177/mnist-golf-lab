@@ -1,0 +1,49 @@
+{
+  "selected_trial": 1,
+  "training_margin_loss": 0.06373198527566593,
+  "key_utf8": "@uxtgEhE-YB-ra$-_ZPFiI9xvwqd4[p}z|RGEfw&yy/-3GOdgW{m!oj P",
+  "key_bytes": 57,
+  "trials": [
+    {
+      "trial": 0,
+      "loss": 0.06705330085249742,
+      "key": " ,,tN+ud*f5SraM/[vB95IffvzqExPpgyBSDjfwD^^ SzG-Rg)qR;ejzP"
+    },
+    {
+      "trial": 1,
+      "loss": 0.06373198527566593,
+      "key": "@uxtgEhE-YB-ra$-_ZPFiI9xvwqd4[p}z|RGEfw&yy/-3GOdgW{m!oj P"
+    },
+    {
+      "trial": 2,
+      "loss": 0.06491261376972993,
+      "key": "@1)JsVhE-BMWra$-_Zz`xIzxvhq;t[pgyBmG@fw;0uAT9G-Rg)qRHojzP"
+    },
+    {
+      "trial": 3,
+      "loss": 0.06549971632283927,
+      "key": "@uxt]!h$WYyWra$/_ZK.a-kxSG?d3[p+eQRsEfwFyz/-36{qQtB];ojcP"
+    },
+    {
+      "trial": 4,
+      "loss": 0.0655007336524725,
+      "key": "@hfJ]?hE}YMWra$3QZPMx-kxSzqdf[HqoqRGEfwN0h/-38-R.-%R;eMzP"
+    },
+    {
+      "trial": 5,
+      "loss": 0.06642468056740364,
+      "key": "`fht7:hE}YjWra$F_Za?xIkxKordf[Hgor]GEfw&RM/-38O!.-%R;ojcP"
+    },
+    {
+      "trial": 6,
+      "loss": 0.0655167507625421,
+      "key": "E%4t2+h$-YjWra$'_Z$F5I@xvhr7f6sko|SGEfwNJz/-3G}RsWB}Hoj`P"
+    },
+    {
+      "trial": 7,
+      "loss": 0.0671078597150445,
+      "key": "`uft&DhEVY!Wra<%[KK*5Wkx#x%df[Hko|SDEfUN0h/-3GOR.b%q;ejbP"
+    }
+  ],
+  "note": "Selected on training data only; test split is never loaded by the trainer."
+}

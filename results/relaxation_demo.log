@@ -1,0 +1,22 @@
+[   3.1s] phase-1.0  loss=0.9483 train_acc=87.56%
+[   5.2s] phase-0.5  loss=0.9420 train_acc=87.72%
+[   7.5s] phase-0.25 loss=0.9420 train_acc=87.71%
+[   9.0s] phase-0.1  loss=0.9420 train_acc=87.74%
+[  10.5s] phase-0.04 loss=0.9420 train_acc=87.78%
+after discretization: train_acc=67.75%
+[  24.7s] coordinate sweep 1: changed=15
+[  38.9s] coordinate sweep 2: changed=6
+[  53.1s] coordinate sweep 3: changed=3
+[  65.7s] coordinate sweep 4: changed=0
+{
+  "note": "Pedagogical baseline: softmax mixture over byte choices -> Adam -> argmax hardening -> single-byte coordinate descent on the first 20,000 training images. This is NOT the main discrete-search trainer.",
+  "continuous_mixture_train_accuracy_percent": 87.7783,
+  "after_hardening_train_accuracy_percent": 67.7483,
+  "after_coordinate_descent_train_accuracy_percent": 83.9583,
+  "final_test_accuracy_percent": 85.52,
+  "coordinate_sweeps": 4,
+  "key_utf8": "g6aZ&&uc6YM-rayo_Jg&ZO]xSGc36}Hrof#sD>O&ZfF-g8O;8O%q;~OZ6",
+  "key_bytes": 57,
+  "elapsed_seconds": 65.7
+}
+wrote results\relaxation_demo.json

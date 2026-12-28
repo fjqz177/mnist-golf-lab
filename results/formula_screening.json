@@ -1,0 +1,101 @@
+{
+  "note": "Fixed candidate screening, not PySR/Astra reproduction. First 5,000 training images only; fit 0..2999, validate 3000..4999; test split untouched. 25 low-frequency cosines (u,v=0..4), StandardScaler + LogisticRegression(alpha=1.0).",
+  "candidates": [
+    {
+      "formula": "gx*gyy",
+      "validation_accuracy_percent": 90.9
+    },
+    {
+      "formula": "x*gxx",
+      "validation_accuracy_percent": 90.3
+    },
+    {
+      "formula": "gx*gxy",
+      "validation_accuracy_percent": 88.65
+    },
+    {
+      "formula": "x+gxx",
+      "validation_accuracy_percent": 88.25
+    },
+    {
+      "formula": "x",
+      "validation_accuracy_percent": 88.2
+    },
+    {
+      "formula": "x+gx",
+      "validation_accuracy_percent": 88.15
+    },
+    {
+      "formula": "x*(gxx+gyy)",
+      "validation_accuracy_percent": 87.4
+    },
+    {
+      "formula": "gxx",
+      "validation_accuracy_percent": 87.35
+    },
+    {
+      "formula": "gx",
+      "validation_accuracy_percent": 87.25
+    },
+    {
+      "formula": "x*(gxx+gxy+gyy)",
+      "validation_accuracy_percent": 86.75
+    },
+    {
+      "formula": "x*gyy",
+      "validation_accuracy_percent": 86.7
+    },
+    {
+      "formula": "x*gx",
+      "validation_accuracy_percent": 86.6
+    },
+    {
+      "formula": "gx^2+gy^2",
+      "validation_accuracy_percent": 85.65
+    },
+    {
+      "formula": "gxx^2+gyy^2",
+      "validation_accuracy_percent": 85.65
+    },
+    {
+      "formula": "gy",
+      "validation_accuracy_percent": 85.45
+    },
+    {
+      "formula": "gy*gxy",
+      "validation_accuracy_percent": 85.25
+    },
+    {
+      "formula": "gxy",
+      "validation_accuracy_percent": 85.05
+    },
+    {
+      "formula": "gx*gxx",
+      "validation_accuracy_percent": 84.95
+    },
+    {
+      "formula": "x*gy",
+      "validation_accuracy_percent": 84.65
+    },
+    {
+      "formula": "gyy",
+      "validation_accuracy_percent": 84.55
+    },
+    {
+      "formula": "gy*gxx",
+      "validation_accuracy_percent": 83.8
+    },
+    {
+      "formula": "gx*gxy+gy*gyy",
+      "validation_accuracy_percent": 82.9
+    },
+    {
+      "formula": "x*gxy",
+      "validation_accuracy_percent": 81.0
+    },
+    {
+      "formula": "gy*gyy",
+      "validation_accuracy_percent": 74.75
+    }
+  ]
+}
