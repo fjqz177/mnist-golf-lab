@@ -1,0 +1,38 @@
+[project]
+name = "mnist-golf-lab"
+version = "0.1.0"
+description = "Reproduction, verification, and mathematical explainer for the 154/147/130-byte MNIST classifiers"
+readme = "README.md"
+requires-python = ">=3.12,<3.15"
+dependencies = [
+    "numpy>=2.2,<3",
+    "scipy>=1.14",
+    "sympy>=1.13",
+    "matplotlib>=3.9",
+    "pillow>=10",
+]
+
+[project.optional-dependencies]
+search = [
+    "pysr>=1.5",
+    "scikit-learn>=1.5",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/mnist_golf"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+filterwarnings = [
+    "ignore:NotImplemented should not be used in a boolean context:DeprecationWarning",
+]

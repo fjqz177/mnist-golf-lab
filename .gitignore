@@ -1,0 +1,16 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Generated caches; recreate with `python -m mnist_golf.data` and `evaluate`.
+data/raw/
+artifacts/*.npz
+
+# Optional local training scratch.
+artifacts/own_train/current.npy
+
+# Build outputs.
+dist/
+build/
+*.egg-info/
