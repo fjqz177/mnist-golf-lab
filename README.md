@@ -51,13 +51,13 @@ uv run python -m mnist_golf.evaluate --jelly run --output results/metrics.json
 ### 从零训练新的 57 字节模型
 
 ```bash
-uv run python -m mnist_golf.train --outdir artifacts/own_train --trials 4
+uv run python -m mnist_golf.train --outdir artifacts/runs/own_train --trials 4
 ```
 
-- 在当前机器上约 13 秒/组，4 组约 1 分钟；本次结果来自 8 组（约 110 秒）。
+- 训练耗时随系统负载变化：4 组实测 52–105 秒，8 组实测 106–156 秒（约 2–3 分钟）。
 - Windows 用户需安装带 `g++` 的 MSYS2（本次使用 MSYS2 UCRT64，g++ 16.2.0）；`blocks.py` 已处理 MinGW DLL 加载与缓存编译。
 - 训练只读取 60,000 张训练图的特征，测试集不进入训练文件；模型按训练损失选择。
-- 结果保存在 `artifacts/own_train/`：`key.bin`、`trial*.bin`、`training_summary.json`。
+- 本地重训结果写到已忽略的 `artifacts/runs/own_train/`：`key.bin`、`trial*.bin`、`training_summary.json`；已提交的 8 组证据保留在 `artifacts/own_train/`，不会被覆盖。
 
 本次 8 组选中的新 key：
 
@@ -72,7 +72,7 @@ uv run python -m mnist_golf.train --outdir artifacts/own_train --trials 4
 ```bash
 uv run python -m mnist_golf.baseline         # 57 维特征无约束线性上限：97.51%
 uv run python -m mnist_golf.formula_screen   # 候选像素×导数公式筛选（训练集 3000/2000 划分）
-uv run python -m mnist_golf.relaxation_demo   # 连续松弛 + 单字节坐标下降的教学基线（约 65 秒）
+uv run python -m mnist_golf.relaxation_demo   # 连续松弛 + 单字节坐标下降的教学基线（约 1 分钟）
 uv run python -m mnist_golf.visualize        # 重新生成 results/figures/*.png
 ```
 
@@ -117,6 +117,7 @@ mnist-golf-lab/
 ├── docs/                            推导、问答、原文核验；evidence/ 只放外部一手证据
 ├── artifacts/
 │   ├── logs/                        人工运行捕获的评测与训练日志
+│   ├── runs/                        本地重训输出（忽略）
 │   └── own_train/                   本次 8 组训练产物
 ├── results/                         规范结果：metrics.json、预测缓存、图表、实验摘要
 └── tests/                           自动化核验

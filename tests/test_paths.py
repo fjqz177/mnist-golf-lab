@@ -100,7 +100,9 @@ def test_train_cli_anchors_defaults_and_passes_explicit_paths(
     train_module.main([])
     args = calls[0]
     assert args[0] == str(fake_repo / "artifacts" / "train.npz")
-    assert args[args.index("--outdir") + 1] == str(fake_repo / "artifacts" / "own_train")
+    assert args[args.index("--outdir") + 1] == str(
+        fake_repo / "artifacts" / "runs" / "own_train"
+    )
 
     train_module.main(["--train-npz", "local/train.npz", "--outdir", "local/out"])
     args = calls[1]
@@ -126,7 +128,7 @@ def test_search_cli_default_outdir_anchors_to_repo_root(
 
     search_module.main([str(data), "--trials", "1"])
 
-    outdir = fake_repo / "artifacts" / "own_train"
+    outdir = fake_repo / "artifacts" / "runs" / "own_train"
     assert (outdir / "key.bin").read_bytes() == b"a" * 57
     assert (outdir / "trial0.bin").read_bytes() == b"a" * 57
     assert (outdir / "training_summary.json").is_file()

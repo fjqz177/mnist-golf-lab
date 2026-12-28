@@ -43,7 +43,7 @@ src/mnist_golf/
 uv sync --all-extras
 ```
 
-普通推理与测试只需要 Python + NumPy/SciPy/SymPy（由 `uv.lock` 锁定）；训练另外需要本机 C++20 编译器：
+普通推理与测试使用基础依赖（NumPy、SciPy、SymPy、Matplotlib、Pillow；由 `uv.lock` 锁定）；训练另外需要本机 C++20 编译器：
 
 - Linux / macOS：`g++` 或 `clang++`；
 - Windows：`g++`（本次验证用 MSYS2 UCRT64 的 g++ 16.2.0）。
@@ -57,8 +57,10 @@ uv sync --all-extras
 
 ### 3.2 训练命令
 
+默认输出到已忽略的 `artifacts/runs/own_train/`，不会覆盖已提交的 8 组证据 `artifacts/own_train/`。下面的命令显式写出该本地目录：
+
 ```bash
-uv run python -m mnist_golf.train --outdir artifacts/own_train --trials 4
+uv run python -m mnist_golf.train --outdir artifacts/runs/own_train --trials 4
 ```
 
 可选参数：
@@ -67,31 +69,37 @@ uv run python -m mnist_golf.train --outdir artifacts/own_train --trials 4
 - `--seed-offset N`：换一批种子（每组 seed 与 trial id 决定）；
 - `--train-npz PATH`：复用已生成的特征 NPZ（只含训练集）。
 
-输出：
+输出（以 `--outdir artifacts/runs/own_train` 为例）：
 
 ```text
-artifacts/own_train/
+artifacts/runs/own_train/
 ├── current.npy              每轮保留的候选索引矩阵（过程文件）
 ├── trial0.bin ... trialN.bin   每组最终 57 字节 key
 ├── key.bin                  按训练目标选出的 key
 └── training_summary.json    选中 trial、损失、全部 key
-
-artifacts/logs/
-└── own_train_8trials.log    本次 8 组训练的标准输出日志
 ```
 
+已提交的 8 组证据在 `artifacts/own_train/`，完整日志在 `artifacts/logs/own_train_8trials.log`。
 训练日志写到标准输出（重定向即可保存）。
 
 ### 3.3 本次实际运行的配置与结果
 
-本次在 Windows 64-bit、Python 3.13.17、NumPy 2.5.5、SciPy 1.18.1、MSYS2 g++ 16.2.0 下运行：
+本次在 Windows 64-bit、Python 3.13.17、NumPy 2.5.5、SciPy 1.18.1、MSYS2 g++ 16.2.0 下运行。本次提交的 8 组证据保存在 `artifacts/own_train/`；下面的可重跑命令把结果写到已忽略的本地目录，避免覆盖已跟踪证据。
 
-```bash
+Windows PowerShell：
+
+```powershell
 $env:OPENBLAS_NUM_THREADS=1; $env:OMP_NUM_THREADS=1
-uv run python -m mnist_golf.train --outdir artifacts/own_train --trials 8
+uv run python -m mnist_golf.train --outdir artifacts/runs/own_train_8trials --trials 8
 ```
 
-约 13 秒/组，共约 110 秒。8 组的训练选择损失与 key（key 中含 `|` 等 Markdown 特殊字符，故用纯文本列出）：
+Linux / macOS：
+
+```bash
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 uv run python -m mnist_golf.train --outdir artifacts/runs/own_train_8trials --trials 8
+```
+
+实测 8 组共约 106–156 秒（约 2–3 分钟，随系统负载和 shell 环境变化）。8 组的训练选择损失与 key（key 中含 `|` 等 Markdown 特殊字符，故用纯文本列出）：
 
 ```text
 trial 0  loss=0.067053  key= ,,tN+ud*f5SraM/[vB95IffvzqExPpgyBSDjfwD^^ SzG-Rg)qR;ejzP
@@ -216,7 +224,7 @@ uv run python -m mnist_golf.formula_screen
 cat results/formula_screening.json
 ```
 
-**与 PySR 的关系。** `pyproject.toml` 的可选 `search` 组保留了 `pysr` 依赖，但本仓库不把 PySR/Julia 作为默认验证步骤（本次环境尝试启动 Julia 后端未完成，因此没有把任何 PySR 结果计入指标）；上面的 `formula_screen.py` 是可独立运行的固定公式对照实验，用来解释符号搜索可能朝哪个方向走，而不是 PySR 的替代品。
+**与 PySR 的关系。** `pyproject.toml` 的可选 `search` 组保留了 `pysr` 依赖；`uv sync --all-extras` 会安装它，但本仓库不把 PySR/Julia 作为默认验证步骤，也没有把任何 PySR 结果计入指标。上面的 `formula_screen.py` 是可独立运行的固定公式对照实验，用来解释符号搜索可能朝哪个方向走，而不是 PySR 的替代品。
 
 ### 5.3 连续松弛教学基线（`relaxation_demo.py`）
 
@@ -243,6 +251,8 @@ cat results/formula_screening.json
 ```bash
 uv run python -m mnist_golf.relaxation_demo
 ```
+
+实际耗时只打印到标准输出，不写入结果 JSON；因此模型与 key 不变时，重复运行不会仅因计时不同而改动受跟踪的结果文件。
 
 ## 6. 无约束线性上限（`baseline.py`）
 

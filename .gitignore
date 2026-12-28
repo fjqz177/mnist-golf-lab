@@ -9,6 +9,7 @@ artifacts/*.npz
 
 # Optional local training scratch.
 artifacts/own_train/current.npy
+artifacts/runs/
 
 # Build outputs.
 dist/

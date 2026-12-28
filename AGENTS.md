@@ -30,7 +30,7 @@
 - 特征公式与切片形状只在 `src/mnist_golf/features.py` 修改；权重生成与推理契约只在 `src/mnist_golf/models.py` 维护；130 文本、码表解码与输入约定只在 `src/mnist_golf/jelly.py` 维护。不要在脚本里复制“近似版本”。
 - `src/mnist_golf/_jelly/` 是上游 MIT 代码，`src/mnist_golf/independent_search/` 是保留 MIT 许可的改编代码；保持来源说明和许可证，除兼容/安全问题外不重排上游代码。
 - 训练入口只能读取训练集，模型与 trial 选择只能依据训练目标；测试集只用于最终报告。
-- `artifacts/own_train/` 中的 `key.bin` 与 `trial*.bin` 是二进制 key，必须二进制读写，不能 `strip()` 或重新编码。
+- `artifacts/own_train/` 是已提交的 8 组训练证据；本地重训默认写入已忽略的 `artifacts/runs/own_train/`。其中的 `key.bin` 与 `trial*.bin` 是二进制 key，必须二进制读写，不能 `strip()` 或重新编码。
 - 数学不变量看似反直觉但都是模型定义；修改前读 `docs/02-math.md` 对应小节：
   1. 两次默认 `np.gradient` 得到 `(3,2,28,28)`，不是标准 Hessian；
   2. `irfftn` 默认对全部四轴变换，最后一轴长度为 54；
