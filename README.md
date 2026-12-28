@@ -33,7 +33,7 @@
 
 ```bash
 uv sync --all-extras
-uv run python -m mnist_golf.data        # 下载并校验官方 IDX 文件；data/raw 已附则只校验
+uv run python -m mnist_golf.data        # 下载并校验官方 IDX 文件；本地已有则只校验
 uv run python -m mnist_golf.evaluate    # 生成 results/metrics.json（约几秒，使用已缓存 Jelly 预测）
 uv run pytest                           # 自动化验证
 ```
@@ -99,7 +99,7 @@ uv run python -m mnist_golf.visualize        # 重新生成 results/figures/*.pn
 ```text
 mnist-golf-lab/
 ├── pyproject.toml / uv.lock / .python-version
-├── data/raw/                         官方 MNIST 四个 IDX gzip 文件
+├── data/raw/                         本地 MNIST 原始文件（忽略，缺失时自动下载）
 ├── src/mnist_golf/
 │   ├── data.py                       下载 + SHA-256 + IDX 加载
 │   ├── features.py                   57/54 维特征与缓存
@@ -113,11 +113,15 @@ mnist-golf-lab/
 │   ├── relaxation_demo.py           连续松弛教学基线
 │   ├── evaluate.py                  统一评测与 JSON
 │   └── visualize.py                 图表生成
-├── docs/                            推导、问答、原文核验、证据
-├── artifacts/own_train/             本次 8 组训练产物
-├── results/                         metrics.json、预测缓存、图表
+├── docs/                            推导、问答、原文核验；evidence/ 只放外部一手证据
+├── artifacts/
+│   ├── logs/                        人工运行捕获的评测与训练日志
+│   └── own_train/                   本次 8 组训练产物
+├── results/                         规范结果：metrics.json、预测缓存、图表、实验摘要
 └── tests/                           自动化核验
 ```
+
+产物职责：`results/` 放脚本生成、文档与测试引用的规范结果；`artifacts/` 放运行输入、缓存、训练产物和原始日志；`docs/evidence/` 只保存外部一手证据。
 
 ## 口径与限制
 

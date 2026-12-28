@@ -20,26 +20,20 @@
 
 这不等同于把 Cranmer 原来的权重搜回来，也不等同于复现 Astra 的完整符号搜索；文档和指标中把两者明确分开。
 
-## 2. 文件地图
+## 2. 训练相关文件
 
 ```text
 src/mnist_golf/
-├── data.py                      官方 MNIST 下载、SHA-256、IDX 解析
-├── features.py                  154/147 特征（57/54 维）与缓存
-├── models.py                    原始代码/字符串、int64 权重、精确推理
-├── jelly.py                     130 字节 Jelly 程序运行器
 ├── independent_search/
 │   ├── prepare.py               生成只含训练集的 train.npz
 │   ├── blocks.py                教师模型、曲率、退火包装（Python）
 │   ├── blocks.cpp               退火与块搜索（C++20）
 │   ├── search.py                40 初始候选 → 保留 8 → 40 轮搜索
 │   └── LICENSE                  MIT（ajanraj）
-├── train.py                     一行命令入口
-├── formula_screen.py            固定候选公式筛选（教学/验证）
-├── baseline.py                  无约束线性上限（97.51%）
-├── evaluate.py                  统一评测和 metrics.json
-└── visualize.py                 权重、特征、混淆矩阵、精度图
+└── train.py                     一行命令训练入口
 ```
+
+全仓库目录结构见 [README](../README.md#项目结构)；评测、可视化与辅助实验统一从 `mnist_golf.*` 模块运行。
 
 ## 3. 一键运行
 
@@ -81,6 +75,9 @@ artifacts/own_train/
 ├── trial0.bin ... trialN.bin   每组最终 57 字节 key
 ├── key.bin                  按训练目标选出的 key
 └── training_summary.json    选中 trial、损失、全部 key
+
+artifacts/logs/
+└── own_train_8trials.log    本次 8 组训练的标准输出日志
 ```
 
 训练日志写到标准输出（重定向即可保存）。
