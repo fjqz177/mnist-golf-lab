@@ -128,12 +128,12 @@ def main() -> None:
         "coordinate_sweeps": sweeps_done,
         "key_utf8": key.decode("ascii"),
         "key_bytes": len(key),
-        "elapsed_seconds": round(time.time() - start, 1),
     }
     path = repo_path("results", "relaxation_demo.json")
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
     print(json.dumps(result, ensure_ascii=False, indent=2))
+    print(f"elapsed: {time.time() - start:.1f}s")
     print(f"wrote {path}")
 
 
