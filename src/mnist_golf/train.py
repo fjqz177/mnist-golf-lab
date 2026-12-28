@@ -10,7 +10,7 @@ import argparse
 
 from .independent_search.prepare import write_training_npz
 from .independent_search.search import main as run_search
-from .paths import default_output_path
+from .paths import resolve_cli_path
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -20,8 +20,8 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--seed-offset", type=int, default=0)
     parser.add_argument("--train-npz", default=None)
     args = parser.parse_args(argv)
-    outdir = default_output_path(args.outdir, "artifacts", "own_train")
-    train_npz = default_output_path(args.train_npz, "artifacts", "train.npz")
+    outdir = resolve_cli_path(args.outdir, "artifacts", "own_train")
+    train_npz = resolve_cli_path(args.train_npz, "artifacts", "train.npz")
     if not train_npz.exists():
         write_training_npz(train_npz)
     run_search(

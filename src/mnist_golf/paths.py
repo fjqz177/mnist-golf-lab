@@ -12,8 +12,8 @@ def repo_path(*parts: str) -> Path:
     return repo_root().joinpath(*parts)
 
 
-def default_output_path(value: str | Path | None, *default_parts: str) -> Path:
-    """Anchor defaults at the repository root; keep explicit paths relative to cwd."""
+def resolve_cli_path(value: str | Path | None, *default_parts: str) -> Path:
+    """Anchor omitted paths at the repo root; keep explicit paths relative to cwd."""
     if value is None:
         return repo_path(*default_parts)
     return Path(value)

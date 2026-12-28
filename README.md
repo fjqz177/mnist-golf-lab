@@ -99,7 +99,7 @@ uv run python -m mnist_golf.visualize        # 重新生成 results/figures/*.pn
 ```text
 mnist-golf-lab/
 ├── pyproject.toml / uv.lock / .python-version
-├── data/raw/                         本地 MNIST 原始文件（忽略，缺失时自动下载）
+├── data/raw/                         本地 MNIST 原始文件（忽略；由 data 命令下载）
 ├── src/mnist_golf/
 │   ├── data.py                       下载 + SHA-256 + IDX 加载
 │   ├── features.py                   57/54 维特征与缓存
@@ -107,6 +107,7 @@ mnist-golf-lab/
 │   ├── jelly.py                     130 字节 Jelly 程序运行器
 │   ├── _jelly/                      Jelly 解释器（MIT 内置）
 │   ├── independent_search/          独立 57 字节训练器（MIT 改编）
+│   ├── paths.py                      默认路径锚定仓库根，显式相对路径按当前目录解析
 │   ├── train.py                     训练入口
 │   ├── baseline.py                  无约束线性基线
 │   ├── formula_screen.py            候选公式筛选

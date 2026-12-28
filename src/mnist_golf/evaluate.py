@@ -29,7 +29,7 @@ from .models import (
     predict_from_features,
     run_published_snippet,
 )
-from .paths import default_output_path
+from .paths import resolve_cli_path
 
 
 def _accuracy(pred: np.ndarray, y: np.ndarray) -> tuple[int, int, float]:
@@ -48,7 +48,7 @@ def _find_trained_key(explicit: str | Path | None) -> Path | None:
         if not path.is_file():
             raise FileNotFoundError(f"Trained key not found: {path}")
         return path
-    candidate = default_output_path(None, "artifacts", "own_train", "key.bin")
+    candidate = resolve_cli_path(None, "artifacts", "own_train", "key.bin")
     return candidate if candidate.is_file() else None
 
 
@@ -66,6 +66,9 @@ def evaluate(
     trained_key: str | Path | None = None,
     jelly_progress: int = 1000,
 ) -> dict:
+    trained = _find_trained_key(trained_key)
+    trained_bytes = _read_trained_key(trained) if trained is not None else None
+
     x_train, y_train, x_test, y_test = load_mnist(default_data_dir())
     f154_tr, y_train_154, f154_te, y_test_154 = load_or_build_features(variant="154")
     f147_tr, _, f147_te, _ = load_or_build_features(variant="147")
@@ -156,7 +159,7 @@ def evaluate(
 
     # 130-byte Jelly-code-page program.
     jelly_info = describe_jelly()
-    cache = default_output_path(jelly_cache, "results", "jelly_130_predictions.npy")
+    cache = resolve_cli_path(jelly_cache, "results", "jelly_130_predictions.npy")
     if jelly_mode == "skip":
         pass
     else:
@@ -193,9 +196,9 @@ def evaluate(
             "test_predictions_sha256": hashlib.sha256(preds.astype(np.int16).tobytes()).hexdigest(),
         }
 
-    trained = _find_trained_key(trained_key)
     if trained is not None:
-        key = _read_trained_key(trained)
+        assert trained_bytes is not None
+        key = trained_bytes
         w = byte_weight_matrix(key)
         p_train = predict_from_features(f154_tr, w)
         p_test = predict_from_features(f154_te, w)
@@ -251,7 +254,7 @@ def main(argv: list[str] | None = None) -> None:
         trained_key=args.trained_key,
         jelly_progress=args.jelly_progress,
     )
-    out = default_output_path(args.output, "results", "metrics.json")
+    out = resolve_cli_path(args.output, "results", "metrics.json")
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(metrics, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"wrote {out}")

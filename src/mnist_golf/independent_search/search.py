@@ -18,7 +18,7 @@ from pathlib import Path
 
 import numpy as np
 
-from ..paths import default_output_path
+from ..paths import resolve_cli_path
 from .blocks import *  # noqa: F401,F403 - shared search engine and Dataset
 
 
@@ -69,7 +69,7 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--trials", type=int, default=4)
     parser.add_argument("--seed-offset", type=int, default=0)
     args = parser.parse_args(argv)
-    outdir = default_output_path(args.outdir, "artifacts", "own_train")
+    outdir = resolve_cli_path(args.outdir, "artifacts", "own_train")
     outdir.mkdir(parents=True, exist_ok=True)
     data = np.load(args.data)
     trials: list[tuple[float, bytes, int]] = []
