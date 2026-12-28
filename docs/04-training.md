@@ -114,7 +114,7 @@ trial 7  loss=0.067108  key=`uft&DhEVY!Wra<%[KK*5Wkx#x%df[Hko|SDEfUN0h/-3GOR.b%q
 测试集： 9476 / 10000 = 94.7600%
 ```
 
-测试准确率高于训练集 0.35 个百分点，原因与原始 key 的同类现象一致（固定划分、困难样本比例、单次评测波动）；训练与选择均未使用测试集。完整日志在 `artifacts/own_train_train.log`，摘要 JSON 在 `artifacts/own_train/training_summary.json`。
+测试准确率高于训练集 0.35 个百分点，原因与原始 key 的同类现象一致（固定划分、困难样本比例、单次评测波动）；训练与选择均未使用测试集。完整日志在 `artifacts/logs/own_train_8trials.log`，摘要 JSON 在 `artifacts/own_train/training_summary.json`。
 
 ## 4. 搜索算法逐层说明
 

@@ -140,7 +140,7 @@ src/mnist_golf/
 - **特征公式/切片形状**只在 `features.py` 修改；权重生成与推理契约只在 `models.py` 维护；不要在多个脚本里各写一份“近似版本”。
 - **130 文本、码表解码和输入约定**在 `jelly.py`；`_jelly/` 是上游 MIT 代码，除非修兼容/安全问题，否则保持原样并保留许可证。修改后必须重新核对 130 字符、130 码表字节、242 UTF-8 字节。
 - **训练器**保留上游 MIT `LICENSE` 与改编说明；任何 Windows/编译修补优先放在 `blocks.py` 的 `build_engine()`，不要要求用户手工复制 DLL。
-- `results/metrics.json`、预测缓存、图表和 `results/*.log` 是证据/生成物，由脚本生成；不要手工改其中的计数或哈希。若必须重生成，提交相应生成物及说明。
+- `results/metrics.json`、预测缓存、图表是规范结果；`artifacts/logs/*.log` 保存人工运行捕获的日志。它们都是证据/生成物，不要手工改其中的计数或哈希；若必须重生成，提交相应产物及说明。
 - `artifacts/own_train/` 中的 `key.bin` 是二进制敏感内容（部分 trial key 以空格开头，例如 trial0）；用二进制读写，不要用会 `strip()` 空白或改变编码的编辑器/脚本重存。
 - `tests/` 是行为契约；`docs/evidence/` 是只读原始证据；`data/raw/` 与特征缓存不进 Git。
 
