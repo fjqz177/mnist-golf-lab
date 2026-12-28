@@ -1,0 +1,131 @@
+{
+  "dataset": {
+    "name": "MNIST (official IDX)",
+    "train_images": 60000,
+    "test_images": 10000,
+    "files": {
+      "train-images-idx3-ubyte.gz": {
+        "sha256": "440fcabf73cc546fa21475e81ea370265605f56be210a4024d2ca8f203523609",
+        "size": 9912422
+      },
+      "train-labels-idx1-ubyte.gz": {
+        "sha256": "3552534a0a558bbed6aed32b30c495cca23d567ec52cac8be1a0730e8010255c",
+        "size": 28881
+      },
+      "t10k-images-idx3-ubyte.gz": {
+        "sha256": "8d422c7b0a1c1c79245a5bcf07fe86e33eeafee792b84584aec276f5a2dbc4e6",
+        "size": 1648877
+      },
+      "t10k-labels-idx1-ubyte.gz": {
+        "sha256": "f7ae60f92e00ec6debd23a6088c31dbd2371eca3ffa0defaefb259924204aec6",
+        "size": 4542
+      }
+    }
+  },
+  "environment": {
+    "python": "3.13.17",
+    "platform": "Windows-10-10.0.19045-SP0",
+    "numpy": "2.5.5",
+    "numpy_default_signed_int_bits": 64,
+    "numpy_int64_arithmetic": true
+  },
+  "models": {
+    "cranmer_154": {
+      "label": "Miles Cranmer 154-byte classifier",
+      "language": "Python + NumPy",
+      "source_url": "https://x.com/MilesCranmer/status/2137236204248764563",
+      "source_note": "Published X text displays an extra line break after '@'; the canonical 3-line program joins '@' directly with 'fft.irfftn' and is exactly 154 bytes.",
+      "program_bytes": 154,
+      "program_chars": 154,
+      "program_lines": 3,
+      "key_bytes": 57,
+      "dense_weights": {
+        "shape": [
+          10,
+          57
+        ],
+        "dtype": "int64",
+        "raw_int64_bytes": 4560
+      },
+      "train_correct": 56731,
+      "train_total": 60000,
+      "train_accuracy_percent": 94.5517,
+      "test_correct": 9511,
+      "test_total": 10000,
+      "test_accuracy_percent": 95.11,
+      "key_utf8": "+0GZe1hI-YUmra./_J&UyWxx=xq3f+2_e|#p&fw&0 &SsG-R.b%]Ho@9P",
+      "code_sha256": "fc5c9c26a0b8a3070219a59473ef96804cbcdb145dfe48d835455f2bad2e5b39",
+      "key_sha256": "188a3d9af8949f19a9b8cc2bd8fcb5f31970da340ba34e7a62c6065d5d107f58"
+    },
+    "challenger_147": {
+      "label": "aiusecaneverything 147-byte classifier",
+      "language": "Python + NumPy",
+      "source_url": "https://x.com/SolsticeEm73365/status/2137307196853739661",
+      "source_note": "Published X text displays an extra line break after '@'; the canonical 3-line program is exactly 147 bytes. Uses 54 features and a 54-byte key.",
+      "program_bytes": 147,
+      "program_chars": 147,
+      "program_lines": 3,
+      "key_bytes": 54,
+      "dense_weights": {
+        "shape": [
+          10,
+          54
+        ],
+        "dtype": "int64",
+        "raw_int64_bytes": 4320
+      },
+      "train_correct": 56687,
+      "train_total": 60000,
+      "train_accuracy_percent": 94.4783,
+      "test_correct": 9526,
+      "test_total": 10000,
+      "test_accuracy_percent": 95.26,
+      "key_utf8": " u (:&hIWY!Wra./QZK1I-ffSx{3*}skoQS+&zwO0z&SsG}].b%Sv~",
+      "code_sha256": "22345f8d748d5aeabf18893c5cd561295b8d480273e78e7b5d595b988540937a",
+      "key_sha256": "7962ac613db9f9b54ea035c89314db665c439d0e28df3d102428afbe845d5a17"
+    },
+    "jelly_130": {
+      "label": "aiusecaneverything 130-byte Jelly-code-page classifier",
+      "language": "Jelly code page (not Python)",
+      "source_url": "https://x.com/SolsticeEm73365/status/2137352725448818863",
+      "program_bytes": 130,
+      "program_chars": 130,
+      "utf8_bytes": 242,
+      "program_codepage_bytes": 130,
+      "test_correct": 9666,
+      "test_total": 10000,
+      "test_accuracy_percent": 96.66,
+      "train_accuracy_percent": null,
+      "jelly_program": {
+        "jelly_chars": 130,
+        "jelly_codepage_bytes": 130,
+        "utf8_bytes": 242,
+        "source_url": "https://x.com/SolsticeEm73365/status/2137352725448818863"
+      },
+      "source_note": "A Jelly program published in Jelly code-page symbols. 130 is its Jelly-code-page size; the tweet text is 242 UTF-8 bytes. Per the author's replies it uses deskewed gradient/projection features, no imports, and sin(c^m) weight generation from a 64-byte key, not the 154/147-byte NumPy integer-overflow algorithm.",
+      "test_predictions_sha256": "3fe2e31b57243bf595d8494396fcad5fb6e51c5173a0876447bb0856ab42ab44"
+    },
+    "own_trained_154": {
+      "label": "Independent 57-byte search (this repository)",
+      "language": "Python + NumPy (same fixed feature map and codebook)",
+      "program_bytes": 154,
+      "key_bytes": 57,
+      "train_correct": 56647,
+      "train_total": 60000,
+      "train_accuracy_percent": 94.4117,
+      "test_correct": 9476,
+      "test_total": 10000,
+      "test_accuracy_percent": 94.76,
+      "key_utf8": "@uxtgEhE-YB-ra$-_ZPFiI9xvwqd4[p}z|RGEfw&yy/-3GOdgW{m!oj P",
+      "key_path": "artifacts\\own_train\\key.bin",
+      "source_note": "Trained from scratch on the 60,000 training images using the independent MIT-adapted discrete search. Test split is used only for this evaluation. It does not reproduce Cranmer's original weights."
+    }
+  },
+  "comparability_notes": [
+    "154 and 147 are ASCII Python+NumPy programs with identical feature family; 147 uses 54 features and 54 bytes of weights.",
+    "130 is a Jelly code-page program, not UTF-8 Python source: 130 code-page bytes vs 242 UTF-8 bytes; its algorithm differs from Cranmer's byte-power classifier.",
+    "Exact original metrics are reproduced from released programs/weights; the original Astra+PySR training script was not published.",
+    "The independent trainer reproduces the architecture with its own weights; its accuracy need not equal the original released key.",
+    "Model selection is done on the training split when supported; the Jelly author reports the same rule, though no Jelly training code is public."
+  ]
+}

@@ -1,0 +1,23 @@
+   Building mnist-golf-lab @ file:///D:/biancheng/mnist-golf-lab
+      Built mnist-golf-lab @ file:///D:/biancheng/mnist-golf-lab
+Uninstalled 1 package in 8ms
+warning: Failed to hardlink files; falling back to full copy. This may lead to degraded performance.
+         If the cache and target directories are on different filesystems, hardlinking may not be supported.
+         If this is intentional, set `export UV_LINK_MODE=copy` or use `--link-mode=copy` to suppress this warning.
+Installed 1 package in 17ms
+Running the Jelly program over 10,000 test images...
+Jelly: 1000/10000
+Jelly: 2000/10000
+Jelly: 3000/10000
+Jelly: 4000/10000
+Jelly: 5000/10000
+Jelly: 6000/10000
+Jelly: 7000/10000
+Jelly: 8000/10000
+Jelly: 9000/10000
+Jelly: 10000/10000
+wrote D:\biancheng\mnist-golf-lab\results\metrics.json
+cranmer_154          bytes=154 test=95.11% (9511/10000)
+challenger_147       bytes=147 test=95.26% (9526/10000)
+jelly_130            bytes=130 test=96.66% (9666/10000)
+own_trained_154      bytes=154 test=94.76% (9476/10000)
