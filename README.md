@@ -76,6 +76,14 @@ uv run python -m mnist_golf.relaxation_demo   # 连续松弛 + 单字节坐标�
 uv run python -m mnist_golf.visualize        # 重新生成 results/figures/*.png
 ```
 
+### 交互式手写 demo
+
+```bash
+uv run python -m mnist_golf.demo
+```
+
+会打开单文件 Tkinter 手写板：在左侧用鼠标写 0–9，点击「识别」或按 Enter，同时显示原始 154 字节、147 字节 Python 模型与 130 字节 Jelly 模型的预测；Esc 清空。输入会按 MNIST 风格自动居中缩放到 28×28 并显示预览，不需要读取 MNIST 数据。需要本地图形桌面环境。
+
 ## 文档导航
 
 | 文档 | 内容 |
@@ -112,6 +120,7 @@ mnist-golf-lab/
 │   ├── baseline.py                  无约束线性基线
 │   ├── formula_screen.py            候选公式筛选
 │   ├── relaxation_demo.py           连续松弛教学基线
+│   ├── demo.py                      交互式三模型手写板（Tkinter）
 │   ├── evaluate.py                  统一评测与 JSON
 │   └── visualize.py                 图表生成
 ├── docs/                            推导、问答、原文核验；evidence/ 只放外部一手证据
