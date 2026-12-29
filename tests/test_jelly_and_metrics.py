@@ -74,7 +74,7 @@ def test_evaluate_end_to_end(features_154, features_147, mnist):
 
 
 def test_own_trained_key_artifact_if_present(mnist, features_154):
-    path = repo_root() / "artifacts" / "own_train" / "key.bin"
+    path = repo_root() / "results" / "own_train" / "key.bin"
     if not path.exists():
         pytest.skip("independent training artifact not present")
     from mnist_golf.models import byte_weight_matrix, predict_from_features

@@ -40,7 +40,7 @@ uv run ruff format --check .            # 检查代码格式
 uv run ruff check .                     # 基础 lint
 ```
 
-`uv sync --all-extras` 会安装 `pysr`、`scikit-learn` 等可选依赖；如果只做推理和测试，也可以 `uv sync --group dev`（基础依赖已包含 NumPy、SciPy、SymPy、Matplotlib、Pillow，dev 组固定 Ruff 版本）。锁文件为 `uv.lock`，Python 版本为 3.13。Ruff 只处理 Python 文件，本地重排格式用 `uv run ruff format .`；`docs/`、Markdown 与内置上游目录 `_jelly/`、`independent_search/` 已在 `pyproject.toml` 中排除，避免改写文档中的规范源码或上游代码。
+`uv sync --all-extras` 会安装 `pysr`、`scikit-learn` 等可选依赖；如果只做推理和测试，也可以 `uv sync --group dev`（基础依赖已包含 NumPy、SciPy、SymPy、Matplotlib、Pillow，dev 组固定 Ruff 版本）。锁文件为 `uv.lock`，Python 版本为 3.13。Ruff 只处理 Python 文件，本地重排格式用 `uv run ruff format .`；`docs/`、Markdown 与内置上游目录 `_jelly/`、`independent_search/` 已在 `pyproject.toml` 中排除，避免改写文档中的规范源码或上游代码。pytest 与 Ruff 的缓存写入已忽略的 `local/cache/`。
 
 ### 重新完整运行 130 字节 Jelly 程序（约 4 分钟）
 
@@ -53,13 +53,13 @@ uv run python -m mnist_golf.evaluate --jelly run --output results/metrics.json
 ### 从零训练新的 57 字节模型
 
 ```bash
-uv run python -m mnist_golf.train --outdir artifacts/runs/own_train --trials 4
+uv run python -m mnist_golf.train --outdir local/runs/own_train --trials 4
 ```
 
 - 训练耗时随系统负载变化：4 组实测 52–105 秒，8 组实测 106–156 秒（约 2–3 分钟）。
 - Windows 用户需安装带 `g++` 的 MSYS2（本次使用 MSYS2 UCRT64，g++ 16.2.0）；`blocks.py` 已处理 MinGW DLL 加载与缓存编译。
 - 训练只读取 60,000 张训练图的特征，测试集不进入训练文件；模型按训练损失选择。
-- 本地重训结果写到已忽略的 `artifacts/runs/own_train/`：`key.bin`、`trial*.bin`、`training_summary.json`；已提交的 8 组证据保留在 `artifacts/own_train/`，不会被覆盖。
+- 本地重训结果写到已忽略的 `local/runs/own_train/`：`key.bin`、`trial*.bin`、`training_summary.json`；已提交的 8 组证据保留在 `results/own_train/`，不会被覆盖。
 
 本次 8 组选中的新 key：
 
@@ -111,7 +111,6 @@ uv run python -m mnist_golf.demo
 ```text
 mnist-golf-lab/
 ├── pyproject.toml / uv.lock / .python-version
-├── data/raw/                         本地 MNIST 原始文件（忽略；由 data 命令下载）
 ├── src/mnist_golf/
 │   ├── data.py                       下载 + SHA-256 + IDX 加载
 │   ├── features.py                   57/54 维特征与缓存
@@ -128,15 +127,32 @@ mnist-golf-lab/
 │   ├── evaluate.py                  统一评测与 JSON
 │   └── visualize.py                 图表生成
 ├── docs/                            推导、问答、原文核验；evidence/ 只放外部一手证据
-├── artifacts/
-│   ├── logs/                        人工运行捕获的评测与训练日志
-│   ├── runs/                        本地重训输出（忽略）
-│   └── own_train/                   本次 8 组训练产物
-├── results/                         规范结果：metrics.json、预测缓存、图表、实验摘要
-└── tests/                           自动化核验
+├── results/                         规范结果与审计证据：metrics.json、预测缓存、图表、实验摘要
+│   ├── figures/                     图表输出
+│   ├── own_train/                   本次 8 组训练证据
+│   └── logs/                        人工运行捕获的评测与训练日志
+├── local/                           本机工作区（整个目录不提交）
+│   ├── data/raw/                    本地 MNIST 原始文件（由 data 命令下载）
+│   ├── cache/                       特征缓存、训练输入 train.npz、pytest/ruff 缓存
+│   └── runs/                        本地重训输出（默认 runs/own_train/）
+├── tests/                           自动化核验
+└── .venv/                           uv 环境（不提交）
 ```
 
-产物职责：`results/` 放脚本生成、文档与测试引用的规范结果；`artifacts/` 放运行输入、缓存、训练产物和原始日志；`docs/evidence/` 只保存外部一手证据。各命令的默认产物固定在仓库根目录下，显式传入的相对路径按当前工作目录解析。
+### 哪些内容会进 Git
+
+只有下面四个目录和根配置文件会进 Git，其余都是本机内容：
+
+| 位置 | 进 Git | 放什么 |
+|---|---|---|
+| `src/`、`tests/`、`docs/`、`results/` | ✅ 提交 | 代码、测试、说明文档与外部一手证据、规范结果与审计证据 |
+| 根目录配置文件（`pyproject.toml`、`uv.lock`、`.python-version`、`.gitignore`、`README.md`、`AGENTS.md`） | ✅ 提交 | 环境、依赖、文档与仓库约定 |
+| `local/` | ❌ 忽略 | 下载的 MNIST、特征缓存、训练中间文件、本地重训、pytest/ruff 缓存；删了可按命令重建 |
+| `.venv/`、`__pycache__/` | ❌ 忽略 | 运行环境与字节码缓存 |
+
+用 `git ls-files` 可以列出所有已提交文件；用 `git status --ignored --short` 可以查看被忽略的本机内容。`results/` 由脚本生成但刻意提交：别人拿到仓库无需重跑即可看到核验过的结果；重跑 `evaluate` / `visualize` 后若数字或图表变化，Git 会显示为改动，需确认后再提交。`local/` 永远不提交。
+
+产物职责：`results/` 放要提交的所有结果、图表与审计证据（训练证据在 `results/own_train/`，运行日志在 `results/logs/`）；`local/` 放全部本机生成物（下载数据、缓存、本地重训与工具缓存）；`docs/evidence/` 只保存外部一手证据。各命令的默认产物固定在仓库根目录下，显式传入的相对路径按当前工作目录解析。
 
 ## 口径与限制
 

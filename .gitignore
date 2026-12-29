@@ -1,16 +1,9 @@
+# Local-only workspace: downloaded MNIST, feature caches, training runs and
+# pytest/ruff caches. Recreate with the data/evaluate commands as needed.
+local/
 .venv/
 __pycache__/
 *.pyc
-.pytest_cache/
-.ruff_cache/
-
-# Generated caches; recreate with `python -m mnist_golf.data` and `evaluate`.
-data/raw/
-artifacts/*.npz
-
-# Optional local training scratch.
-artifacts/own_train/current.npy
-artifacts/runs/
 
 # Build outputs.
 dist/

@@ -23,14 +23,14 @@
 - **原作者训练过程未公开**：Astra + PySR 与 130 的搜索代码均未公开。本仓库训练器只固定架构并独立搜索 57 字节，不能宣称复刻原始训练或搜回原始 key。
 - **147 并非严格更优架构**：它少 3 个特征和 3 个 key 字节，测试高 0.15 个百分点，小于 1 个标准误；不要断言“删特征一定更好”。
 - **993 字节（99.25%）和 1957 字节（99.41%）未复现**：它们只是文章背景条目，不能写进本仓库结果。
-- **`docs/evidence/` 是只读外部一手证据**：推文原文、截图与原始 JSON 不得为了措辞改写。本仓库自己的运行日志在 `artifacts/logs/`，规范结果在 `results/`。
+- **`docs/evidence/` 是只读外部一手证据**：推文原文、截图与原始 JSON 不得为了措辞改写。本仓库自己的运行日志在 `results/logs/`，规范结果与审计证据都在 `results/`。
 
 ## 3. 实现归属与不可破坏的契约
 
 - 特征公式与切片形状只在 `src/mnist_golf/features.py` 修改；权重生成与推理契约只在 `src/mnist_golf/models.py` 维护；130 文本、码表解码与输入约定只在 `src/mnist_golf/jelly.py` 维护。不要在脚本里复制“近似版本”。
 - `src/mnist_golf/_jelly/` 是上游 MIT 代码，`src/mnist_golf/independent_search/` 是保留 MIT 许可的改编代码；保持来源说明和许可证，除兼容/安全问题外不重排上游代码。
 - 训练入口只能读取训练集，模型与 trial 选择只能依据训练目标；测试集只用于最终报告。
-- `artifacts/own_train/` 是已提交的 8 组训练证据；本地重训默认写入已忽略的 `artifacts/runs/own_train/`。其中的 `key.bin` 与 `trial*.bin` 是二进制 key，必须二进制读写，不能 `strip()` 或重新编码。
+- `results/own_train/` 是已提交的 8 组训练证据；本地重训默认写入已忽略的 `local/runs/own_train/`。其中的 `key.bin` 与 `trial*.bin` 是二进制 key，必须二进制读写，不能 `strip()` 或重新编码。
 - 数学不变量看似反直觉但都是模型定义；修改前读 `docs/02-math.md` 对应小节：
   1. 两次默认 `np.gradient` 得到 `(3,2,28,28)`，不是标准 Hessian；
   2. `irfftn` 默认对全部四轴变换，最后一轴长度为 54；
@@ -45,7 +45,7 @@
 
 - 一律用 `uv` 管理环境；不要手建 `venv` 或直接 `pip install`。改依赖时编辑 `pyproject.toml`，同步并提交 `uv.lock`。
 - 代码格式与基础 lint 用 `uv run ruff format .`、`uv run ruff check .` 处理，提交前跑 `uv run ruff format --check .`。Ruff 配置在 `pyproject.toml`，已排除 `docs/`、Markdown 与内置上游目录 `_jelly/`、`independent_search/`；不要绕过排除去重排规范源码或上游代码。
-- 最小验证环境为 `uv sync --group dev`；`baseline` / `formula_screen` 需要可选 `search` extras。数据由 `uv run python -m mnist_golf.data` 自动下载并校验 SHA-256；`data/raw/`、特征缓存与 `current.npy` 不提交。
+- 最小验证环境为 `uv sync --group dev`；`baseline` / `formula_screen` 需要可选 `search` extras。数据由 `uv run python -m mnist_golf.data` 自动下载并校验 SHA-256；`local/`（下载数据、特征缓存、本地重训与 pytest/ruff 缓存）整体不提交。
 - 修改后的完成标准：
   1. 相关测试与全量 `uv run pytest` 通过；通过删除或放宽断言来“修复”失败不算完成。
   2. 修改模型、特征、权重、指标或字节数后，重跑 `evaluate` / `visualize` 并同步文档与测试；不能只改 `results/metrics.json` 或只改文档。
@@ -57,6 +57,7 @@
 ## 5. 文档、代码与提交约定
 
 - 面向用户的解释、问答、文档和提交说明用中文；代码标识符、模块名、测试名保持英文。Markdown 中路径和代码用反引号，命令必须能在仓库根目录用 `uv run` 执行。
+- Git 边界按顶层目录划分：`src/`、`tests/`、`docs/`、`results/` 与根配置进 Git；`local/` 是唯一本机工作区，整个目录被忽略。不要把已提交结果或证据放进 `local/`，也不要把本机数据、缓存或本地重训写进 `results/`。
 - Python 保持 Python 3.13 兼容，文件顶部用 `from __future__ import annotations` 与类型标注；优先小范围改动，复用包内已有函数。
 - 改动测试数量、结果数字、支持矩阵或目录职责时，同步更新 README、相关 docs 与本文件中的指向，避免文档过期。
 - 提交沿用 `type(scope): 中文标题`，正文用多条中文要点说明改动、原因与验证；一个提交只做一个逻辑主题。提交前检查 `git diff --cached --stat`，不要改写已发布历史或强制推送。

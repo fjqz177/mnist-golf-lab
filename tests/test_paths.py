@@ -103,15 +103,15 @@ def test_train_cli_anchors_defaults_and_passes_explicit_paths(
 
     train_module.main([])
     args = calls[0]
-    assert args[0] == str(fake_repo / "artifacts" / "train.npz")
+    assert args[0] == str(fake_repo / "local" / "cache" / "train.npz")
     assert args[args.index("--outdir") + 1] == str(
-        fake_repo / "artifacts" / "runs" / "own_train"
+        fake_repo / "local" / "runs" / "own_train"
     )
 
-    train_module.main(["--train-npz", "local/train.npz", "--outdir", "local/out"])
+    train_module.main(["--train-npz", "custom/train.npz", "--outdir", "custom/out"])
     args = calls[1]
-    assert args[0] == str(Path("local/train.npz"))
-    assert args[args.index("--outdir") + 1] == str(Path("local/out"))
+    assert args[0] == str(Path("custom/train.npz"))
+    assert args[args.index("--outdir") + 1] == str(Path("custom/out"))
 
 
 def test_search_cli_default_outdir_anchors_to_repo_root(
@@ -132,8 +132,8 @@ def test_search_cli_default_outdir_anchors_to_repo_root(
 
     search_module.main([str(data), "--trials", "1"])
 
-    outdir = fake_repo / "artifacts" / "runs" / "own_train"
+    outdir = fake_repo / "local" / "runs" / "own_train"
     assert (outdir / "key.bin").read_bytes() == b"a" * 57
     assert (outdir / "trial0.bin").read_bytes() == b"a" * 57
     assert (outdir / "training_summary.json").is_file()
-    assert not (cwd / "artifacts").exists()
+    assert not (cwd / "local").exists()

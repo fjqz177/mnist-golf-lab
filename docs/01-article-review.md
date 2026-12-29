@@ -128,4 +128,4 @@ Cranmer 在原帖讨论中给出了四条自定规则：
 
 ## 8. 证据与复现产物的保存方式
 
-`docs/evidence/tweets.md` 保存了 8 条关键推文的原始文本；`docs/evidence/*.png` 是文章内嵌的 147/130 字节推文截图；`docs/evidence/raw/` 保存了读取时的关键 JSON 原文。本仓库自己运行产生的评测日志在 `artifacts/logs/`，规范数字在 `results/metrics.json` 中，训练日志与 key 分别在 `artifacts/logs/` 与 `artifacts/own_train/` 中。
+`docs/evidence/tweets.md` 保存了 8 条关键推文的原始文本；`docs/evidence/*.png` 是文章内嵌的 147/130 字节推文截图；`docs/evidence/raw/` 保存了读取时的关键 JSON 原文。本仓库自己运行产生的评测日志在 `results/logs/`，规范数字在 `results/metrics.json` 中，训练日志与 key 分别在 `results/logs/` 与 `results/own_train/` 中。

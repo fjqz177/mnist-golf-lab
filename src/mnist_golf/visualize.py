@@ -217,7 +217,7 @@ def main() -> None:
             repo_root() / "results" / "jelly_130_predictions.npy"
         ).astype(np.int64),
     }
-    own_key_path = repo_root() / "artifacts" / "own_train" / "key.bin"
+    own_key_path = repo_root() / "results" / "own_train" / "key.bin"
     if own_key_path.exists():
         predictions["own_trained_154"] = predict_from_features(
             f154_te, byte_weight_matrix(own_key_path.read_bytes())

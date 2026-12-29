@@ -38,7 +38,7 @@ def repo_root() -> Path:
 
 
 def default_data_dir() -> Path:
-    return repo_root() / "data" / "raw"
+    return repo_root() / "local" / "data" / "raw"
 
 
 def sha256_file(path: Path) -> str:

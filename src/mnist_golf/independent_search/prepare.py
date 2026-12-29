@@ -21,4 +21,4 @@ def write_training_npz(path: str | Path) -> Path:
 
 
 if __name__ == "__main__":
-    write_training_npz(resolve_cli_path(None, "artifacts", "train.npz"))
+    write_training_npz(resolve_cli_path(None, "local", "cache", "train.npz"))

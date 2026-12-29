@@ -34,6 +34,7 @@ packages = ["src/mnist_golf"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"
+cache_dir = "local/cache/pytest"
 filterwarnings = [
     "ignore:NotImplemented should not be used in a boolean context:DeprecationWarning",
 ]
@@ -41,6 +42,7 @@ filterwarnings = [
 [tool.ruff]
 target-version = "py312"
 line-length = 88
+cache-dir = "local/cache/ruff"
 extend-exclude = [
     "docs",
     "*.md",

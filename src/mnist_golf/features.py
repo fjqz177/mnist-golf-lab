@@ -69,7 +69,7 @@ def extract_features_batch(images: np.ndarray, variant: str = "154") -> np.ndarr
 def feature_cache_path(
     data_dir: str | Path | None = None, variant: str = "154"
 ) -> Path:
-    return repo_root() / "artifacts" / f"features_mnist_{variant}.npz"
+    return repo_root() / "local" / "cache" / f"features_mnist_{variant}.npz"
 
 
 def load_or_build_features(

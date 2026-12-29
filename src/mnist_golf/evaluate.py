@@ -48,7 +48,7 @@ def _find_trained_key(explicit: str | Path | None) -> Path | None:
         if not path.is_file():
             raise FileNotFoundError(f"Trained key not found: {path}")
         return path
-    candidate = resolve_cli_path(None, "artifacts", "own_train", "key.bin")
+    candidate = resolve_cli_path(None, "results", "own_train", "key.bin")
     return candidate if candidate.is_file() else None
 
 

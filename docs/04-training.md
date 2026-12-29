@@ -57,10 +57,10 @@ uv sync --all-extras
 
 ### 3.2 训练命令
 
-默认输出到已忽略的 `artifacts/runs/own_train/`，不会覆盖已提交的 8 组证据 `artifacts/own_train/`。下面的命令显式写出该本地目录：
+默认输出到已忽略的 `local/runs/own_train/`，不会覆盖已提交的 8 组证据 `results/own_train/`。下面的命令显式写出该本地目录：
 
 ```bash
-uv run python -m mnist_golf.train --outdir artifacts/runs/own_train --trials 4
+uv run python -m mnist_golf.train --outdir local/runs/own_train --trials 4
 ```
 
 可选参数：
@@ -69,34 +69,34 @@ uv run python -m mnist_golf.train --outdir artifacts/runs/own_train --trials 4
 - `--seed-offset N`：换一批种子（每组 seed 与 trial id 决定）；
 - `--train-npz PATH`：复用已生成的特征 NPZ（只含训练集）。
 
-输出（以 `--outdir artifacts/runs/own_train` 为例）：
+输出（以 `--outdir local/runs/own_train` 为例）：
 
 ```text
-artifacts/runs/own_train/
+local/runs/own_train/
 ├── current.npy              每轮保留的候选索引矩阵（过程文件）
 ├── trial0.bin ... trialN.bin   每组最终 57 字节 key
 ├── key.bin                  按训练目标选出的 key
 └── training_summary.json    选中 trial、损失、全部 key
 ```
 
-已提交的 8 组证据在 `artifacts/own_train/`，完整日志在 `artifacts/logs/own_train_8trials.log`。
+已提交的 8 组证据在 `results/own_train/`，完整日志在 `results/logs/own_train_8trials.log`。
 训练日志写到标准输出（重定向即可保存）。
 
 ### 3.3 本次实际运行的配置与结果
 
-本次在 Windows 64-bit、Python 3.13.17、NumPy 2.5.5、SciPy 1.18.1、MSYS2 g++ 16.2.0 下运行。本次提交的 8 组证据保存在 `artifacts/own_train/`；下面的可重跑命令把结果写到已忽略的本地目录，避免覆盖已跟踪证据。
+本次在 Windows 64-bit、Python 3.13.17、NumPy 2.5.5、SciPy 1.18.1、MSYS2 g++ 16.2.0 下运行。本次提交的 8 组证据保存在 `results/own_train/`；下面的可重跑命令把结果写到已忽略的本地目录，避免覆盖已跟踪证据。
 
 Windows PowerShell：
 
 ```powershell
 $env:OPENBLAS_NUM_THREADS=1; $env:OMP_NUM_THREADS=1
-uv run python -m mnist_golf.train --outdir artifacts/runs/own_train_8trials --trials 8
+uv run python -m mnist_golf.train --outdir local/runs/own_train_8trials --trials 8
 ```
 
 Linux / macOS：
 
 ```bash
-OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 uv run python -m mnist_golf.train --outdir artifacts/runs/own_train_8trials --trials 8
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 uv run python -m mnist_golf.train --outdir local/runs/own_train_8trials --trials 8
 ```
 
 实测 8 组共约 106–156 秒（约 2–3 分钟，随系统负载和 shell 环境变化）。8 组的训练选择损失与 key（key 中含 `|` 等 Markdown 特殊字符，故用纯文本列出）：
@@ -119,14 +119,14 @@ trial 7  loss=0.067108  key=`uft&DhEVY!Wra<%[KK*5Wkx#x%df[Hko|SDEfUN0h/-3GOR.b%q
 测试集： 9476 / 10000 = 94.7600%
 ```
 
-测试准确率高于训练集 0.35 个百分点，原因与原始 key 的同类现象一致（固定划分、困难样本比例、单次评测波动）；训练与选择均未使用测试集。完整日志在 `artifacts/logs/own_train_8trials.log`，摘要 JSON 在 `artifacts/own_train/training_summary.json`。
+测试准确率高于训练集 0.35 个百分点，原因与原始 key 的同类现象一致（固定划分、困难样本比例、单次评测波动）；训练与选择均未使用测试集。完整日志在 `results/logs/own_train_8trials.log`，摘要 JSON 在 `results/own_train/training_summary.json`。
 
 ## 4. 搜索算法逐层说明
 
 ### 4.1 数据准备（`prepare.py`）
 
 - 只从 `load_or_build_features(variant="154")` 取出训练部分 `f_train`（60000×57）和 `y_train`；
-- 写成 `artifacts/train.npz`，**不写测试集**；
+- 写成 `local/cache/train.npz`，**不写测试集**；
 - 这样保证训练代码物理上拿不到测试图。
 
 ### 4.2 连续教师（`blocks.py: Dataset`）

@@ -117,7 +117,7 @@
       "test_total": 10000,
       "test_accuracy_percent": 94.76,
       "key_utf8": "@uxtgEhE-YB-ra$-_ZPFiI9xvwqd4[p}z|RGEfw&yy/-3GOdgW{m!oj P",
-      "key_path": "artifacts\\own_train\\key.bin",
+      "key_path": "results\\own_train\\key.bin",
       "source_note": "Trained from scratch on the 60,000 training images using the independent MIT-adapted discrete search. Test split is used only for this evaluation. It does not reproduce Cranmer's original weights."
     }
   },
