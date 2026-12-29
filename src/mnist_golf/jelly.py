@@ -41,6 +41,38 @@ def _compiled_program():
     return ji.parse_code(code)[-1]
 
 
+@lru_cache(maxsize=1)
+def _score_program():
+    """Prefix of the published chain that stops just before the argmax.
+
+    The final two links of the 130-character program turn the ten class scores
+    into a 1-based maximum index and then decrement it to the 0-based digit.
+    Keeping links 0..5 yields those same ten scores; no source byte changes.
+    """
+    top = _compiled_program()[0]
+    return [ji.create_chain(top.chain[:6], -1)]
+
+
+def scores_one(image: np.ndarray) -> np.ndarray:
+    """Return the ten class scores computed by the 130-byte Jelly program.
+
+    The published program ends in ``argmax`` (``M`` followed by ``’``), so it
+    only exposes a digit. Its preceding links already produce the ten scores;
+    this helper evaluates that verified prefix for the demo's distribution
+    view. Higher scores win, and ``argmax(scores)`` equals :func:`predict_one`.
+    """
+    image = np.asarray(image)
+    if image.shape != (28, 28):
+        raise ValueError(f"Expected a 28x28 image, got {image.shape}")
+    result = ji.variadic_chain(
+        _score_program(), [image.astype(int).tolist()]
+    )
+    scores = np.asarray(result, dtype=np.float64)
+    if scores.shape != (10,):
+        raise ValueError(f"Unexpected Jelly score output: {scores!r}")
+    return scores
+
+
 def predict_one(image: np.ndarray) -> int:
     """Run the Jelly program on one 28x28 grayscale image."""
     image = np.asarray(image)

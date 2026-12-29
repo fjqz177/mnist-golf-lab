@@ -8,7 +8,14 @@ import pytest
 
 from mnist_golf.data import repo_root
 from mnist_golf.evaluate import evaluate
-from mnist_golf.jelly import JELLY_130, decode_jelly_bytes, describe, predict_one, predict_many
+from mnist_golf.jelly import (
+    JELLY_130,
+    decode_jelly_bytes,
+    describe,
+    predict_many,
+    predict_one,
+    scores_one,
+)
 
 
 def test_jelly_130_counts_and_type():
@@ -34,6 +41,15 @@ def test_jelly_predictions_match_full_evaluation_cache(mnist):
     assert sample[0] == 7
     # The nested 28x28 list shape is required by this Jelly program.
     assert predict_one(x_test[0]) == int(saved[0])
+
+
+def test_jelly_scores_one_matches_published_argmax(mnist):
+    _, _, x_test, _ = mnist
+    for image in x_test[:3]:
+        scores = scores_one(image)
+        assert scores.shape == (10,)
+        assert np.all(np.isfinite(scores))
+        assert int(np.argmax(scores)) == predict_one(image)
 
 
 def test_evaluate_end_to_end(features_154, features_147, mnist):
@@ -72,4 +88,3 @@ def test_own_trained_key_artifact_if_present(mnist, features_154):
     summary = json.loads((path.parent / "training_summary.json").read_text(encoding="utf-8"))
     assert summary["key_utf8"].encode("ascii") == key
     assert summary["key_bytes"] == 57
-

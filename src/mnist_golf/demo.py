@@ -1,15 +1,18 @@
-"""Interactive single-file Tkinter demo for the three original byte-golf models.
+"""Live single-file Tkinter demo for the three original byte-golf models.
 
 Run from the repository root:
     uv run python -m mnist_golf.demo
 
-Draw a digit with the mouse, then click the recognize button or press Enter.
-The same 28x28, 0-255 input is passed to the released 154-byte and 147-byte
-Python+NumPy programs and to the released 130-byte Jelly program.
+Draw a digit with the mouse; while the stroke is still being drawn, a worker
+thread continuously refreshes the 28x28 preview, the three predictions, and
+their ten-class probability bars. The same 28x28, 0-255 input is passed to the
+released 154-byte and 147-byte Python+NumPy programs and to the released
+130-byte Jelly program.
 """
 
 from __future__ import annotations
 
+import threading
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -27,13 +30,21 @@ except ImportError:  # Pure preprocessing/classification tests still work withou
     ImageTk = None
 
 from .features import extract_features_one
-from .jelly import predict_one as predict_jelly
-from .models import KEY_147, KEY_154, byte_weight_matrix, predict_from_features
+from .jelly import scores_one as jelly_scores
+from .models import KEY_147, KEY_154, byte_weight_matrix, scores_from_features
 
 CANVAS_SIZE = 280
 MODEL_INPUT_SIZE = 28
 FIT_SIZE = 20
 BRUSH_SIZE = 18
+DIGIT_COUNT = 10
+# Target ~25 live updates per second while the user is drawing.
+FRAME_INTERVAL_MS = 40
+POLL_INTERVAL_MS = 16
+# Display-only temperature after per-input score standardization. The original
+# programs only define argmin/argmax, so these bars are not calibrated
+# probabilities native to the models.
+PROBABILITY_TEMPERATURE = 0.3
 
 # Background keeps the black backdrop of the input at zero; PIL draws in white.
 CANVAS_BG = "#020617"
@@ -50,17 +61,56 @@ _W154 = byte_weight_matrix(KEY_154)
 _W147 = byte_weight_matrix(KEY_147)
 
 
-def _predict_numpy(image: np.ndarray, variant: str, weights: np.ndarray) -> int:
+def distribution_from_scores(
+    scores: np.ndarray, *, higher_is_better: bool
+) -> tuple[float, ...]:
+    """Turn ten raw class scores into a display-only probability distribution.
+
+    ``154``/``147`` use ``argmin(scores)`` while Jelly uses ``argmax(scores)``.
+    The scores have wildly different magnitudes between models, so each input's
+    ten scores are standardized before applying softmax with a fixed
+    temperature. This keeps the bars responsive and comparable across models;
+    it is not a calibrated likelihood from the original programs.
+    """
+    scores = np.asarray(scores, dtype=np.float64)
+    if scores.shape != (DIGIT_COUNT,):
+        raise ValueError(f"Expected {DIGIT_COUNT} class scores, got {scores.shape}")
+    if not np.all(np.isfinite(scores)):
+        raise ValueError("Class scores must be finite")
+    logits = scores if higher_is_better else -scores
+    spread = float(logits.std())
+    if spread == 0.0:
+        return tuple(1.0 / DIGIT_COUNT for _ in range(DIGIT_COUNT))
+    scaled = (logits - float(logits.mean())) / (
+        spread * PROBABILITY_TEMPERATURE
+    )
+    scaled = scaled - float(scaled.max())
+    weights = np.exp(scaled)
+    probabilities = weights / float(weights.sum())
+    return tuple(float(value) for value in probabilities)
+
+
+def _infer_numpy(
+    image: np.ndarray, variant: str, weights: np.ndarray
+) -> tuple[int, tuple[float, ...]]:
     features = extract_features_one(image, variant)
-    return int(predict_from_features(features[None, :], weights)[0])
+    scores = scores_from_features(features[None, :], weights)[0]
+    probabilities = distribution_from_scores(scores, higher_is_better=False)
+    return int(np.argmin(scores)), probabilities
 
 
-def _predict_154(image: np.ndarray) -> int:
-    return _predict_numpy(image, "154", _W154)
+def _infer_154(image: np.ndarray) -> tuple[int, tuple[float, ...]]:
+    return _infer_numpy(image, "154", _W154)
 
 
-def _predict_147(image: np.ndarray) -> int:
-    return _predict_numpy(image, "147", _W147)
+def _infer_147(image: np.ndarray) -> tuple[int, tuple[float, ...]]:
+    return _infer_numpy(image, "147", _W147)
+
+
+def _infer_jelly(image: np.ndarray) -> tuple[int, tuple[float, ...]]:
+    scores = jelly_scores(image)
+    probabilities = distribution_from_scores(scores, higher_is_better=True)
+    return int(np.argmax(scores)), probabilities
 
 
 @dataclass(frozen=True)
@@ -69,7 +119,7 @@ class ModelSpec:
     bytes_label: str
     runtime_label: str
     accent: str
-    predict: Callable[[np.ndarray], int]
+    infer: Callable[[np.ndarray], tuple[int, tuple[float, ...]]]
 
 
 MODELS: tuple[ModelSpec, ...] = (
@@ -78,21 +128,21 @@ MODELS: tuple[ModelSpec, ...] = (
         bytes_label="154 字节",
         runtime_label="Python + NumPy",
         accent="#38bdf8",
-        predict=_predict_154,
+        infer=_infer_154,
     ),
     ModelSpec(
         key="challenger_147",
         bytes_label="147 字节",
         runtime_label="Python + NumPy",
         accent="#c084fc",
-        predict=_predict_147,
+        infer=_infer_147,
     ),
     ModelSpec(
         key="jelly_130",
         bytes_label="130 码表字节",
         runtime_label="Jelly · UTF-8 为 242 字节",
         accent="#34d399",
-        predict=predict_jelly,
+        infer=_infer_jelly,
     ),
 )
 
@@ -102,6 +152,7 @@ class Prediction:
     key: str
     digit: int
     elapsed_ms: float
+    probabilities: tuple[float, ...]
 
 
 def classify_all(image: np.ndarray) -> list[Prediction]:
@@ -112,9 +163,16 @@ def classify_all(image: np.ndarray) -> list[Prediction]:
     results: list[Prediction] = []
     for spec in MODELS:
         started = time.perf_counter()
-        digit = int(spec.predict(image))
+        digit, probabilities = spec.infer(image)
         elapsed_ms = (time.perf_counter() - started) * 1000.0
-        results.append(Prediction(key=spec.key, digit=digit, elapsed_ms=elapsed_ms))
+        results.append(
+            Prediction(
+                key=spec.key,
+                digit=digit,
+                elapsed_ms=elapsed_ms,
+                probabilities=probabilities,
+            )
+        )
     return results
 
 
@@ -174,6 +232,126 @@ def _pick_font(
     return tkfont.Font(root=root, size=size, weight=weight)
 
 
+def _mix_color(color_a: str, color_b: str, weight_a: float) -> str:
+    a = tuple(int(color_a[index : index + 2], 16) for index in (1, 3, 5))
+    b = tuple(int(color_b[index : index + 2], 16) for index in (1, 3, 5))
+    return "#" + "".join(
+        f"{round(x * weight_a + y * (1.0 - weight_a)):02x}"
+        for x, y in zip(a, b)
+    )
+
+
+class DistributionChart:
+    """Ten horizontal probability bars for one model card."""
+
+    WIDTH = 200
+    HEIGHT = 150
+    ROW_HEIGHT = 15
+    BAR_LEFT = 14
+    BAR_RIGHT = 144
+    BAR_HEIGHT = 8
+
+    def __init__(
+        self,
+        parent: tk.Frame,
+        accent: str,
+        chart_font: tkfont.Font,
+    ) -> None:
+        self.accent = accent
+        self.accent_dim = _mix_color(accent, CARD, 0.55)
+        self.canvas = tk.Canvas(
+            parent,
+            width=self.WIDTH,
+            height=self.HEIGHT,
+            bg=CARD,
+            highlightthickness=0,
+            bd=0,
+        )
+        self._rows: list[tuple[int, int, int, float]] = []
+        for digit in range(DIGIT_COUNT):
+            y = 8 + digit * self.ROW_HEIGHT
+            label_item = self.canvas.create_text(
+                0,
+                y,
+                text=str(digit),
+                anchor="w",
+                fill=MUTED,
+                font=chart_font,
+            )
+            self.canvas.create_rectangle(
+                self.BAR_LEFT,
+                y - self.BAR_HEIGHT / 2,
+                self.BAR_RIGHT,
+                y + self.BAR_HEIGHT / 2,
+                fill="#1e293b",
+                outline="",
+            )
+            bar_item = self.canvas.create_rectangle(
+                self.BAR_LEFT,
+                y - self.BAR_HEIGHT / 2,
+                self.BAR_LEFT,
+                y + self.BAR_HEIGHT / 2,
+                fill=self.accent_dim,
+                outline="",
+            )
+            percent_item = self.canvas.create_text(
+                self.WIDTH,
+                y,
+                text="—",
+                anchor="e",
+                fill=MUTED,
+                font=chart_font,
+            )
+            self._rows.append((label_item, bar_item, percent_item, y))
+        self.last_probabilities: tuple[float, ...] | None = None
+        self.last_predicted: int | None = None
+
+    def set_probabilities(
+        self, probabilities: tuple[float, ...], predicted: int
+    ) -> None:
+        self.last_probabilities = probabilities
+        self.last_predicted = predicted
+        for digit, (label_item, bar_item, percent_item, y) in enumerate(
+            self._rows
+        ):
+            probability = min(1.0, max(0.0, float(probabilities[digit])))
+            x2 = self.BAR_LEFT + probability * (
+                self.BAR_RIGHT - self.BAR_LEFT
+            )
+            is_prediction = digit == predicted
+            fill = self.accent if is_prediction else self.accent_dim
+            text_fill = self.accent if is_prediction else MUTED
+            self.canvas.coords(
+                bar_item,
+                self.BAR_LEFT,
+                y - self.BAR_HEIGHT / 2,
+                x2,
+                y + self.BAR_HEIGHT / 2,
+            )
+            self.canvas.itemconfigure(bar_item, fill=fill)
+            self.canvas.itemconfigure(label_item, fill=text_fill)
+            self.canvas.itemconfigure(
+                percent_item,
+                text=f"{probability * 100:.1f}%",
+                fill=text_fill,
+            )
+
+    def reset(self) -> None:
+        self.last_probabilities = None
+        self.last_predicted = None
+        for label_item, bar_item, percent_item, y in self._rows:
+            self.canvas.coords(
+                bar_item,
+                self.BAR_LEFT,
+                y - self.BAR_HEIGHT / 2,
+                self.BAR_LEFT,
+                y + self.BAR_HEIGHT / 2,
+            )
+            self.canvas.itemconfigure(bar_item, fill=self.accent_dim)
+            self.canvas.itemconfigure(label_item, fill=MUTED)
+            self.canvas.itemconfigure(percent_item, text="—", fill=MUTED)
+
+
 class DemoApp:
     """Canvas, preview, and the three prediction cards."""
 
@@ -187,11 +365,29 @@ class DemoApp:
         self._preview_photo = self._empty_photo
         self._digit_labels: dict[str, tk.Label] = {}
         self._meta_labels: dict[str, tk.Label] = {}
+        self._charts: dict[str, DistributionChart] = {}
+        self._latest_predictions: dict[str, Prediction] = {}
 
-        root.title("MNIST 三模型手写板 · 154 / 147 / 130 字节")
+        self._worker_cv = threading.Condition()
+        self._pending_input: np.ndarray | None = None
+        self._pending_seq = 0
+        self._worker_result: (
+            tuple[int, list[Prediction] | Exception] | None
+        ) = None
+        self._next_seq = 0
+        self._shown_seq = 0
+        self._worker_stop = False
+        self._closed = False
+        self._canvas_dirty = False
+        self._last_submit_time = 0.0
+        self._submitted_signature: bytes | None = None
+        self._tick_job: str | None = None
+        self._worker: threading.Thread | None = None
+
+        root.title("MNIST 实时三模型手写板 · 154 / 147 / 130 字节")
         root.configure(bg=BG)
-        root.geometry("1120x760")
-        root.minsize(1120, 760)
+        root.geometry("1200x820")
+        root.minsize(1200, 820)
 
         ui = _pick_font(
             root,
@@ -227,11 +423,16 @@ class DemoApp:
             64,
             weight="bold",
         )
+        chart_font = _pick_font(
+            root,
+            ("Microsoft YaHei UI", "PingFang SC", "Noto Sans CJK SC", "Segoe UI"),
+            8,
+        )
         self._ui = ui
         self._ui_bold = ui_bold
 
         self.status_var = tk.StringVar(
-            value="在左侧写一个数字，然后点击「识别」或按 Enter。"
+            value="在左侧写一个数字：识别结果与 0–9 概率分布会随书写实时刷新。"
         )
 
         self._build_header(title_font, ui)
@@ -241,7 +442,7 @@ class DemoApp:
         body.grid_columnconfigure(1, weight=1)
         body.grid_rowconfigure(0, weight=1)
         self._build_left(body)
-        self._build_right(body, section_font, note_font, digit_font)
+        self._build_right(body, section_font, note_font, digit_font, chart_font)
 
         status = tk.Label(
             root,
@@ -253,10 +454,16 @@ class DemoApp:
         )
         status.pack(fill="x", padx=32, pady=(0, 16))
 
-        root.bind("<Return>", self._on_recognize_key)
-        root.bind("<KP_Enter>", self._on_recognize_key)
         root.bind("<Escape>", self._on_clear_key)
         root.focus_set()
+        root.protocol("WM_DELETE_WINDOW", self._on_close)
+        self._worker = threading.Thread(
+            target=self._worker_loop,
+            name="mnist-demo-inference",
+            daemon=True,
+        )
+        self._worker.start()
+        self._tick_job = root.after(POLL_INTERVAL_MS, self._tick)
 
     def _build_header(self, title_font: tkfont.Font, ui: tkfont.Font) -> None:
         header = tk.Frame(self.root, bg=BG)
@@ -271,7 +478,7 @@ class DemoApp:
         ).pack(anchor="w")
         tk.Label(
             header,
-            text="154 / 147 字节 Python 程序 + 130 字节 Jelly 程序 · 同一个输入，同时预测",
+            text="154 / 147 字节 Python 程序 + 130 字节 Jelly 程序 · 实时预测与概率分布",
             bg=BG,
             fg=MUTED,
             font=ui,
@@ -326,7 +533,15 @@ class DemoApp:
         side.pack(side="left", fill="both", expand=True, padx=(16, 0))
         tk.Label(
             side,
-            text="模型看到的 28×28 灰度图\n白字黑底 · 自动居中缩放",
+            text="● 实时识别中",
+            bg=CARD,
+            fg="#34d399",
+            font=self._ui_bold,
+            anchor="w",
+        ).pack(anchor="w")
+        tk.Label(
+            side,
+            text="0–9 概率条随书写刷新\n无需点击识别按钮",
             bg=CARD,
             fg=MUTED,
             font=self._ui,
@@ -334,24 +549,6 @@ class DemoApp:
             anchor="w",
         ).pack(anchor="w", pady=(0, 10))
 
-        self._recognize_button = tk.Button(
-            side,
-            text="识别  (Enter)",
-            command=self.recognize,
-            bg="#38bdf8",
-            fg="#08111f",
-            activebackground="#7dd3fc",
-            activeforeground="#08111f",
-            relief="flat",
-            bd=0,
-            highlightthickness=0,
-            cursor="hand2",
-            takefocus=False,
-            font=self._ui_bold,
-            padx=12,
-            pady=8,
-        )
-        self._recognize_button.pack(fill="x")
         tk.Button(
             side,
             text="清空  (Esc)",
@@ -376,13 +573,14 @@ class DemoApp:
         section_font: tkfont.Font,
         note_font: tkfont.Font,
         digit_font: tkfont.Font,
+        chart_font: tkfont.Font,
     ) -> None:
         right = tk.Frame(parent, bg=BG)
         right.grid(row=0, column=1, sticky="nsew")
 
         tk.Label(
             right,
-            text="三个原始模型的预测",
+            text="三个原始模型的预测与概率分布",
             bg=BG,
             fg=TEXT,
             font=section_font,
@@ -437,14 +635,17 @@ class DemoApp:
             digit_label.pack(pady=(4, 4))
             meta_label = tk.Label(
                 inner,
-                text="等待输入",
+                text="等待书写",
                 bg=CARD,
                 fg=MUTED,
                 font=self._ui,
             )
-            meta_label.pack(pady=(0, 4))
+            meta_label.pack(pady=(0, 6))
+            chart = DistributionChart(inner, spec.accent, chart_font)
+            chart.canvas.pack()
             self._digit_labels[spec.key] = digit_label
             self._meta_labels[spec.key] = meta_label
+            self._charts[spec.key] = chart
 
         note = tk.Frame(
             right, bg=CARD, highlightbackground=BORDER, highlightthickness=1
@@ -463,10 +664,13 @@ class DemoApp:
         tk.Label(
             note_inner,
             text=(
-                "154 / 147 是原始 Python + NumPy 三行程序，分别使用 57 / 54 字节 key。\n"
-                "130 是单独的 Jelly 码表程序，特征、权重生成方式和语言都与前两者不同；"
-                "它的 130 字节是码表字节，UTF-8 文本为 242 字节。\n"
-                "三个模型共享同一张 28×28、0–255 的输入，本页不会修改任何原始程序。"
+                "154 / 147 是原始 Python + NumPy 三行程序，分别使用 57 / 54 字节 key；"
+                "130 是单独的 Jelly 码表程序，130 字节是码表字节，UTF-8 文本为 242 字节。\n"
+                "概率条为展示用 softmax：154 / 147 对 -score、130 对同一 Jelly 程序 "
+                "argmax 前的原始 score 做类别内标准化，再取 T=0.3 的 softmax。"
+                "原程序只定义 argmin/argmax，因此这不是经校准的模型原生概率。\n"
+                "三个模型共享同一张 28×28、0–255 的输入，推理在后台线程持续运行，"
+                "不会修改任何原始程序。"
             ),
             bg=CARD,
             fg=SUBTLE,
@@ -484,9 +688,11 @@ class DemoApp:
         return self._clamp(int(event.x)), self._clamp(int(event.y))
 
     def _reset_results(self) -> None:
+        self._latest_predictions.clear()
         for spec in MODELS:
             self._digit_labels[spec.key].configure(text="?")
-            self._meta_labels[spec.key].configure(text="等待识别")
+            self._meta_labels[spec.key].configure(text="等待书写")
+            self._charts[spec.key].reset()
 
     def _on_press(self, event: tk.Event) -> None:
         point = self._event_point(event)
@@ -509,8 +715,8 @@ class DemoApp:
             fill=CANVAS_FG,
         )
         self._last_point = point
-        self._reset_results()
-        self.status_var.set("正在书写…… 松开鼠标后点击「识别」或按 Enter。")
+        self._canvas_dirty = True
+        self.status_var.set("正在实时识别…… 概率分布会随书写动态刷新。")
 
     def _on_drag(self, event: tk.Event) -> None:
         point = self._event_point(event)
@@ -534,17 +740,15 @@ class DemoApp:
             joint="curve",
         )
         self._last_point = point
-        self._reset_results()
+        self._canvas_dirty = True
 
     def _on_release(self, event: tk.Event) -> None:
         self._last_point = None
-        self._update_preview()
-        self.status_var.set("输入已更新；点击「识别」或按 Enter 查看三个模型的预测。")
+        self._canvas_dirty = True
+        self._submit_current_frame(time.monotonic())
 
-    def _update_preview(self) -> None:
-        try:
-            model_input = preprocess_canvas(self.image)
-        except ValueError:
+    def _update_preview(self, model_input: np.ndarray | None = None) -> None:
+        if model_input is None:
             self._preview_photo = self._empty_photo
             self.preview_label.configure(image=self._preview_photo)
             return
@@ -554,39 +758,77 @@ class DemoApp:
         self._preview_photo = ImageTk.PhotoImage(preview)
         self.preview_label.configure(image=self._preview_photo)
 
-    # ------------------------------------------------------------------ actions
-    def clear(self) -> None:
-        self.canvas.delete("all")
-        self.image = Image.new("L", (CANVAS_SIZE, CANVAS_SIZE), 0)
-        self._last_point = None
-        self._preview_photo = self._empty_photo
-        self.preview_label.configure(image=self._preview_photo)
-        self._reset_results()
-        self.status_var.set("已清空。请在左侧写一个数字，然后点击「识别」或按 Enter。")
-        self.root.focus_set()
-
-    def recognize(self) -> None:
+    # ------------------------------------------------------------ live inference
+    def _submit_current_frame(self, now: float) -> None:
+        """Preprocess the canvas and hand the newest frame to the worker."""
+        self._canvas_dirty = False
         try:
             model_input = preprocess_canvas(self.image)
-        except ValueError as exc:
-            self._reset_results()
-            self.status_var.set(str(exc))
+        except ValueError:
             return
-
-        self._update_preview()
-        try:
-            predictions = classify_all(model_input)
-        except Exception as exc:  # Keep the window usable if a model errors.
-            self._reset_results()
-            self.status_var.set(f"识别出错：{exc}")
+        signature = model_input.tobytes()
+        if signature == self._submitted_signature:
             return
+        self._submitted_signature = signature
+        self._update_preview(model_input)
+        with self._worker_cv:
+            if self._worker_stop:
+                return
+            self._next_seq += 1
+            seq = self._next_seq
+            self._pending_seq = seq
+            self._pending_input = model_input
+            self._worker_cv.notify()
+        self._last_submit_time = now
 
+    def _worker_loop(self) -> None:
+        """Run inference off the UI thread, always taking the newest frame."""
+        while True:
+            with self._worker_cv:
+                while not self._worker_stop and self._pending_input is None:
+                    self._worker_cv.wait()
+                if self._worker_stop:
+                    return
+                image = self._pending_input
+                seq = self._pending_seq
+                self._pending_input = None
+            try:
+                payload: list[Prediction] | Exception = classify_all(image)
+            except Exception as exc:  # Report model errors in the status line.
+                payload = exc
+            with self._worker_cv:
+                if self._worker_stop:
+                    return
+                self._worker_result = (seq, payload)
+
+    def _apply_worker_result(self) -> None:
+        with self._worker_cv:
+            result = self._worker_result
+            self._worker_result = None
+        if result is None:
+            return
+        seq, payload = result
+        if seq <= self._shown_seq:
+            return
+        self._shown_seq = seq
+        if isinstance(payload, Exception):
+            self._reset_results()
+            self.status_var.set(f"识别出错：{payload}")
+            return
+        self._show_predictions(payload)
+
+    def _show_predictions(self, predictions: list[Prediction]) -> None:
         by_key = {prediction.key: prediction for prediction in predictions}
+        self._latest_predictions = by_key
         for spec in MODELS:
             prediction = by_key[spec.key]
+            confidence = max(prediction.probabilities) * 100.0
             self._digit_labels[spec.key].configure(text=str(prediction.digit))
             self._meta_labels[spec.key].configure(
-                text=f"{prediction.elapsed_ms:.1f} ms"
+                text=f"置信度 {confidence:.1f}% · {prediction.elapsed_ms:.1f} ms"
+            )
+            self._charts[spec.key].set_probabilities(
+                prediction.probabilities, prediction.digit
             )
         digits = [by_key[spec.key].digit for spec in MODELS]
         summary = " · ".join(
@@ -594,13 +836,68 @@ class DemoApp:
             for spec in MODELS
         )
         if len(set(digits)) == 1:
-            self.status_var.set(f"识别完成：三个模型一致预测 {digits[0]}（{summary}）")
+            self.status_var.set(
+                f"实时识别：三个模型一致预测 {digits[0]}（{summary}）"
+            )
         else:
-            self.status_var.set(f"识别完成：{summary}")
+            self.status_var.set(f"实时识别：{summary}")
 
-    def _on_recognize_key(self, event: tk.Event) -> str:
-        self.recognize()
-        return "break"
+    def _tick(self) -> None:
+        self._tick_job = None
+        if self._closed:
+            return
+        now = time.monotonic()
+        if (
+            self._canvas_dirty
+            and (now - self._last_submit_time) * 1000.0 >= FRAME_INTERVAL_MS
+        ):
+            self._submit_current_frame(now)
+        self._apply_worker_result()
+        self._tick_job = self.root.after(POLL_INTERVAL_MS, self._tick)
+
+    # ------------------------------------------------------------------ actions
+    def clear(self) -> None:
+        with self._worker_cv:
+            self._pending_input = None
+            self._worker_result = None
+            self._next_seq += 1
+            self._shown_seq = self._next_seq
+        self._canvas_dirty = False
+        self._submitted_signature = None
+        self._last_submit_time = 0.0
+        self.canvas.delete("all")
+        self.image = Image.new("L", (CANVAS_SIZE, CANVAS_SIZE), 0)
+        self._last_point = None
+        self._update_preview()
+        self._reset_results()
+        self.status_var.set("已清空。直接书写即可，识别结果与概率分布会实时刷新。")
+        self.root.focus_set()
+
+    def shutdown(self) -> None:
+        if self._closed:
+            return
+        self._closed = True
+        if self._tick_job is not None:
+            try:
+                self.root.after_cancel(self._tick_job)
+            except tk.TclError:
+                pass
+            self._tick_job = None
+        with self._worker_cv:
+            self._worker_stop = True
+            self._pending_input = None
+            self._worker_cv.notify_all()
+        worker = self._worker
+        if (
+            worker is not None
+            and worker.is_alive()
+            and worker is not threading.current_thread()
+        ):
+            worker.join(timeout=1.0)
+
+    def _on_close(self) -> None:
+        self.shutdown()
+        self.root.destroy()
 
     def _on_clear_key(self, event: tk.Event) -> str:
         self.clear()
