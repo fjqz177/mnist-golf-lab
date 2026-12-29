@@ -113,37 +113,106 @@ uv run python -m mnist_golf.demo
 
 ```text
 mnist-golf-lab/
-├── pyproject.toml / uv.lock / .python-version
-├── src/mnist_golf/
-│   ├── data.py                       下载 + SHA-256 + IDX 加载
-│   ├── features.py                   57/54 维特征与缓存
-│   ├── models.py                     154/147 字节程序、int64 权重、推理
-│   ├── jelly.py                     130 字节 Jelly 程序运行器
-│   ├── _jelly/                      Jelly 解释器（MIT 内置）
-│   ├── independent_search/          独立 57 字节训练器（MIT 改编）
-│   ├── paths.py                      所有默认路径的唯一来源：锚定仓库根，显式相对路径按当前目录解析
-│   ├── storage.py                    原子写 NPZ/NPY（精确路径，不自动加后缀）
-│   ├── cli.py                        CLI 正整数/非负整数参数校验
-│   ├── thread_env.py                 训练入口在导入 NumPy 前设置 BLAS/OpenMP 默认单线程环境变量
-│   ├── train.py                     训练入口
-│   ├── baseline.py                  无约束线性基线
-│   ├── formula_screen.py            候选公式筛选
-│   ├── relaxation_demo.py           连续松弛教学基线
-│   ├── demo.py                      实时三模型手写板（Tkinter）
-│   ├── evaluate.py                  统一评测与 JSON
-│   └── visualize.py                 图表生成
-├── docs/                            推导、问答、原文核验；evidence/ 只放外部一手证据
-├── results/                         规范结果与审计证据：metrics.json、预测缓存、图表、实验摘要
-│   ├── figures/                     图表输出
-│   ├── own_train/                   本次 8 组训练证据
-│   └── logs/                        人工运行捕获的评测与训练日志
-├── local/                           本机工作区（整个目录不提交）
-│   ├── data/raw/                    本地 MNIST 原始文件（由 data 命令下载）
-│   ├── cache/                       特征缓存（含仅训练缓存 features_mnist_154_train.npz）、训练输入 train.npz、pytest/ruff 缓存
-│   └── runs/                        本地重训输出（默认 runs/own_train/）
-├── tests/                           自动化核验
-└── .venv/                           uv 环境（不提交）
+├── .gitignore                                    忽略 local/、.venv/、__pycache__/ 与构建产物
+├── .python-version                               固定 Python 3.13
+├── AGENTS.md                                     Agent 工作指南：文档路由、口径红线、实现契约、验证与提交约定
+├── README.md                                     本文件：结论总表、复现命令、文档导航、项目结构
+├── docs/                                         说明文档；evidence/ 只放外部一手证据
+│   ├── 01-article-review.md                      原文与事实核验：逐项核对、精确代码、130 口径、训练公开程度
+│   ├── 02-math.md                                逐步数学推导：两次 gradient → irfftn → 57/54 特征 → int64 权重 → 离散搜索
+│   ├── 03-qa.md                                  34 个高频问答
+│   ├── 04-training.md                            训练复刻说明：代码地图、一键训练、算法逐层说明、8 组结果、公式筛选
+│   └── evidence/                                 外部一手证据（只读，不得改写）
+│       ├── 130_byte_code_3x.png                  130 字节 Jelly 程序截图（3 倍放大）
+│       ├── 130_byte_post.png                     130 字节推文截图
+│       ├── 147_byte_post.png                     147 字节推文截图
+│       ├── raw/                                  X 原始 JSON 抓取
+│       │   ├── x_conv_2137352725448818863.json   130 字节推文（2137352725448818863）的对话串
+│       │   ├── x_conversation.json               Cranmer 154 字节原帖（2137236204248764563）的对话串
+│       │   ├── x_post.json                       单条推文：url、id、text、作者与互动数
+│       │   └── x_solstice_statuses.json          @SolsticeEm73365 时间线的 7 条状态
+│       └── tweets.md                             8 条关键推文原文
+├── pyproject.toml                                依赖与 search/dev 可选组、hatchling 打包、pytest 与 Ruff 配置
+├── results/                                      规范结果与审计证据（脚本生成，刻意提交）
+│   ├── baseline_linear.json                      baseline 输出：57 特征无约束线性读出上限
+│   ├── figures/                                  图表输出（visualize 生成）
+│   │   ├── accuracy_summary.png                  四模型训练/测试准确率对比
+│   │   ├── confusion_matrices.png                四模型测试混淆矩阵
+│   │   ├── pipeline_154.png                      单张图 → 六个导数乘积通道 → 57 维特征
+│   │   └── weights_154.png                       154 模型 10×57 int64 权重热图
+│   ├── formula_screening.json                    formula_screen 输出：候选公式筛选结果
+│   ├── jelly_130_predictions.npy                 130 程序对 10,000 张测试图的预测缓存（int16）
+│   ├── logs/                                     人工运行捕获的评测与训练日志
+│   │   ├── jelly_130_eval.log                    130 程序完整评测（--jelly run）日志
+│   │   ├── own_train_8trials.log                 8 组训练运行日志
+│   │   └── relaxation_demo.log                   松弛教学基线运行日志
+│   ├── metrics.json                              结果总表（evaluate 输出，数字以此为准）
+│   ├── own_train/                                已提交的 8 组独立训练证据
+│   │   ├── key.bin                               选中的 57 字节 key（二进制，须二进制读写）
+│   │   ├── training_summary.json                 训练摘要：各组损失与选中的 trial
+│   │   ├── trial0.bin                            第 0 组试验的 key（二进制）
+│   │   ├── trial1.bin                            第 1 组试验的 key（二进制）
+│   │   ├── trial2.bin                            第 2 组试验的 key（二进制）
+│   │   ├── trial3.bin                            第 3 组试验的 key（二进制）
+│   │   ├── trial4.bin                            第 4 组试验的 key（二进制）
+│   │   ├── trial5.bin                            第 5 组试验的 key（二进制）
+│   │   ├── trial6.bin                            第 6 组试验的 key（二进制）
+│   │   └── trial7.bin                            第 7 组试验的 key（二进制）
+│   └── relaxation_demo.json                      relaxation_demo 输出：连续松弛教学基线
+├── src/                                          源码根目录（hatchling 打包为 mnist_golf 包）
+│   └── mnist_golf/                               源码包；按基础设施 → 核心算法 → 入口分层，上层只依赖下层
+│       ├── __init__.py                           包声明与 __version__
+│       ├── _jelly/                               上游 Jelly 解释器（MIT 内置，未改动，Ruff 排除）
+│       │   ├── LICENSE.txt                       上游 MIT 许可证
+│       │   ├── __init__.py                       导出 interpreter 全部符号与上游 main()
+│       │   ├── __main__.py                       上游独立 jelly 命令行（仓库内不直接使用）
+│       │   ├── interpreter.py                    完整 Jelly 解释器；本仓库只用 code_page、parse_code、create_chain、variadic_chain
+│       │   └── utils.py                          attrdict 与 LazyImport（解释器内部工具）
+│       ├── baseline.py                           57 特征无约束逻辑回归读出上限（需 search extras）
+│       ├── cli.py                                argparse 正整数/非负整数校验器
+│       ├── data.py                               官方 MNIST 下载、SHA-256 校验、IDX 加载（含仅训练入口）
+│       ├── demo.py                               Tkinter 实时手写板：三模型预测与概率分布
+│       ├── evaluate.py                           统一评测，生成 results/metrics.json
+│       ├── features.py                           57/54 维特征定义与带元数据校验的缓存（含仅训练入口）
+│       ├── formula_screen.py                     像素×导数候选公式筛选（训练集 3000/2000 划分）
+│       ├── independent_search/                   独立 57 字节离散搜索训练器（MIT 改编，Ruff 排除）
+│       │   ├── LICENSE                           上游 MIT 许可证
+│       │   ├── __init__.py                       子包说明与来源声明
+│       │   ├── blocks.cpp                        anneal/block 原生搜索例程（C++20，运行时按内容哈希编译）
+│       │   ├── blocks.py                         编译 C++ 引擎；Dataset/Search、教师拟合、退火与块编辑
+│       │   ├── prepare.py                        生成仅含训练集的 local/cache/train.npz
+│       │   └── search.py                         搜索主流程：校验 train.npz、多 trial 搜索、按训练损失选 key
+│       ├── jelly.py                              130 字节 Jelly 程序运行器、预测缓存校验与十维分数
+│       ├── models.py                             154/147 三行程序、93 字节码表、int64 幂权重、推理契约
+│       ├── paths.py                              所有默认路径的唯一来源；resolve_cli_path 解析显式相对路径
+│       ├── relaxation_demo.py                    连续松弛 + 单字节坐标下降教学基线
+│       ├── storage.py                            原子写 NPZ/NPY（精确路径，不自动加后缀）
+│       ├── thread_env.py                         导入 NumPy 前把 BLAS/OpenMP 线程数默认为 1
+│       ├── train.py                              训练入口：准备 train.npz 后调用独立搜索
+│       └── visualize.py                          生成 results/figures/*.png
+├── tests/                                        自动化核验（uv run pytest）
+│   ├── conftest.py                               pytest 公共 fixture
+│   ├── test_cli_validation.py                    CLI 数值参数与 load_training_npz 校验
+│   ├── test_data_and_features.py                 MNIST 加载、导数张量、irfftn 长度、特征选择、仅训练入口
+│   ├── test_demo.py                              手写板预处理、分类一致性、实时刷新与线程关闭
+│   ├── test_feature_cache.py                     特征缓存读写、元数据失效与仅训练加载
+│   ├── test_input_validation.py                  uint8 / 28×28 输入校验与常量图像拒绝
+│   ├── test_jelly_and_metrics.py                 Jelly 计数、预测缓存校验、evaluate 端到端与 key 校验
+│   ├── test_models.py                            字节数、权重生成、int64 回绕、推理与原帖代码一致
+│   ├── test_paths.py                             路径锚定、CLI 默认路径与 key 校验前置
+│   ├── test_storage.py                           save_npz / save_npy 精确路径与覆盖
+│   ├── test_training_smoke.py                    码表与训练准备、C++ 引擎编译加载冒烟
+│   └── test_visualize.py                         key 加载、四模型预测与混淆矩阵绘制
+├── uv.lock                                       uv 锁文件
+├── local/                                        本机工作区（整个目录不提交）
+│   ├── cache/                                    特征缓存、train.npz、pytest 与 Ruff 缓存
+│   ├── data/                                     原始数据集
+│   │   └── raw/                                  官方 MNIST IDX 文件（python -m mnist_golf.data 下载并校验）
+│   └── runs/                                     本地重训输出（默认 runs/own_train/）
+└── .venv/                                        uv 环境（不提交）
 ```
+
+树按 `git ls-files` 的字典序逐层展开（与 `tree` 一致），共 79 个已跟踪文件；`local/` 与 `.venv/` 不在 Git 中，统一列在末尾。
 
 ### 哪些内容会进 Git
 
