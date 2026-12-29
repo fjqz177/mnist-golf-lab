@@ -15,7 +15,9 @@ from .paths import resolve_cli_path
 
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--outdir", default=None, help="default: artifacts/runs/own_train")
+    parser.add_argument(
+        "--outdir", default=None, help="default: artifacts/runs/own_train"
+    )
     parser.add_argument("--trials", type=int, default=4)
     parser.add_argument("--seed-offset", type=int, default=0)
     parser.add_argument("--train-npz", default=None)

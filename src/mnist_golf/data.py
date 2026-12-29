@@ -81,7 +81,9 @@ def load_idx_images(path: str | Path) -> np.ndarray:
     magic, count, rows, cols = struct.unpack(">IIII", raw[:16])
     if magic != 2051 or len(raw) != 16 + count * rows * cols:
         raise ValueError(f"Invalid IDX image file: {path}")
-    return np.frombuffer(raw, dtype=np.uint8, offset=16).reshape(count, rows, cols).copy()
+    return (
+        np.frombuffer(raw, dtype=np.uint8, offset=16).reshape(count, rows, cols).copy()
+    )
 
 
 def load_idx_labels(path: str | Path) -> np.ndarray:
@@ -116,4 +118,3 @@ if __name__ == "__main__":
     print(f"train: {xtr.shape} labels {ytr.shape}")
     print(f"test:  {xte.shape} labels {yte.shape}")
     print("all SHA-256 checks passed")
-

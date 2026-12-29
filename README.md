@@ -36,9 +36,11 @@ uv sync --all-extras
 uv run python -m mnist_golf.data        # 下载并校验官方 IDX 文件；本地已有则只校验
 uv run python -m mnist_golf.evaluate    # 生成 results/metrics.json（约几秒，使用已缓存 Jelly 预测）
 uv run pytest                           # 自动化验证
+uv run ruff format --check .            # 检查代码格式
+uv run ruff check .                     # 基础 lint
 ```
 
-`uv sync --all-extras` 会安装 `pysr`、`scikit-learn` 等可选依赖；如果只做推理和测试，也可以 `uv sync --group dev`（基础依赖已包含 NumPy、SciPy、SymPy、Matplotlib、Pillow）。锁文件为 `uv.lock`，Python 版本为 3.13。
+`uv sync --all-extras` 会安装 `pysr`、`scikit-learn` 等可选依赖；如果只做推理和测试，也可以 `uv sync --group dev`（基础依赖已包含 NumPy、SciPy、SymPy、Matplotlib、Pillow，dev 组固定 Ruff 版本）。锁文件为 `uv.lock`，Python 版本为 3.13。Ruff 只处理 Python 文件，本地重排格式用 `uv run ruff format .`；`docs/`、Markdown 与内置上游目录 `_jelly/`、`independent_search/` 已在 `pyproject.toml` 中排除，避免改写文档中的规范源码或上游代码。
 
 ### 重新完整运行 130 字节 Jelly 程序（约 4 分钟）
 

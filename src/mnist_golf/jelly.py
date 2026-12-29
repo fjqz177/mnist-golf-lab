@@ -64,9 +64,7 @@ def scores_one(image: np.ndarray) -> np.ndarray:
     image = np.asarray(image)
     if image.shape != (28, 28):
         raise ValueError(f"Expected a 28x28 image, got {image.shape}")
-    result = ji.variadic_chain(
-        _score_program(), [image.astype(int).tolist()]
-    )
+    result = ji.variadic_chain(_score_program(), [image.astype(int).tolist()])
     scores = np.asarray(result, dtype=np.float64)
     if scores.shape != (10,):
         raise ValueError(f"Unexpected Jelly score output: {scores!r}")

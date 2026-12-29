@@ -82,7 +82,9 @@ def main() -> None:
         val = scaler.transform(projected[3000:])
         classifier = LogisticRegression(alpha=1.0, max_iter=300).fit(fit, y[:3000])
         accuracy = float((classifier.predict(val) == y[3000:]).mean() * 100)
-        rows.append({"formula": name, "validation_accuracy_percent": round(accuracy, 2)})
+        rows.append(
+            {"formula": name, "validation_accuracy_percent": round(accuracy, 2)}
+        )
     rows.sort(key=lambda row: row["validation_accuracy_percent"], reverse=True)
     result = {
         "note": (

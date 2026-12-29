@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
 
 import numpy as np
 import pytest
@@ -67,7 +66,9 @@ def test_evaluate_end_to_end(features_154, features_147, mnist):
     assert models["jelly_130"]["test_accuracy_percent"] == 96.66
     assert metrics["dataset"]["train_images"] == 60000
     assert metrics["dataset"]["test_images"] == 10000
-    saved = json.loads((repo_root() / "results" / "metrics.json").read_text(encoding="utf-8"))
+    saved = json.loads(
+        (repo_root() / "results" / "metrics.json").read_text(encoding="utf-8")
+    )
     for name in ("cranmer_154", "challenger_147", "jelly_130"):
         assert saved["models"][name]["test_correct"] == models[name]["test_correct"]
 
@@ -85,6 +86,8 @@ def test_own_trained_key_artifact_if_present(mnist, features_154):
     p_test = predict_from_features(f_test, byte_weight_matrix(key))
     assert int((p_train == mnist[1]).sum()) == 56647
     assert int((p_test == mnist[3]).sum()) == 9476
-    summary = json.loads((path.parent / "training_summary.json").read_text(encoding="utf-8"))
+    summary = json.loads(
+        (path.parent / "training_summary.json").read_text(encoding="utf-8")
+    )
     assert summary["key_utf8"].encode("ascii") == key
     assert summary["key_bytes"] == 57

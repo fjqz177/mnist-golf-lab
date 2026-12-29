@@ -19,4 +19,3 @@ def features_154():
 @pytest.fixture(scope="session")
 def features_147():
     return load_or_build_features(variant="147")
-

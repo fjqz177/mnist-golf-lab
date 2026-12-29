@@ -18,7 +18,7 @@ import numpy as np
 
 from .data import MNIST_FILES, default_data_dir, load_mnist, repo_root
 from .features import load_or_build_features
-from .jelly import decode_jelly_bytes, describe as describe_jelly, predict_many
+from .jelly import describe as describe_jelly, predict_many
 from .models import (
     CODE_147,
     CODE_154,
@@ -88,7 +88,9 @@ def evaluate(
             "numpy": np.__version__,
             "numpy_default_signed_int_bits": int(np.arange(3).dtype.itemsize * 8),
             "numpy_int64_arithmetic": bool(
-                np.array_equal(np.array([64], dtype=np.int64) ** 11, np.array([0], dtype=np.int64))
+                np.array_equal(
+                    np.array([64], dtype=np.int64) ** 11, np.array([0], dtype=np.int64)
+                )
             ),
         },
         "models": {},
@@ -126,7 +128,8 @@ def evaluate(
         ]
         assert all(snippet_matches), f"Snippet mismatch for {name}"
         metrics["models"][name] = {
-            "label": "Miles Cranmer 154-byte classifier" if name == "cranmer_154"
+            "label": "Miles Cranmer 154-byte classifier"
+            if name == "cranmer_154"
             else "aiusecaneverything 147-byte classifier",
             "language": "Python + NumPy",
             "source_url": url,
@@ -193,7 +196,9 @@ def evaluate(
                 "imports, and sin(c^m) weight generation from a 64-byte key, not the "
                 "154/147-byte NumPy integer-overflow algorithm."
             ),
-            "test_predictions_sha256": hashlib.sha256(preds.astype(np.int16).tobytes()).hexdigest(),
+            "test_predictions_sha256": hashlib.sha256(
+                preds.astype(np.int16).tobytes()
+            ).hexdigest(),
         }
 
     if trained is not None:

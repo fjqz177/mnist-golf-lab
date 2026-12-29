@@ -35,7 +35,9 @@ def test_explicit_output_path_stays_relative_to_cwd(
     assert path.resolve() == tmp_path / "out" / "metrics.json"
 
 
-def test_explicit_trained_key_missing_or_wrong_length_is_rejected(tmp_path: Path) -> None:
+def test_explicit_trained_key_missing_or_wrong_length_is_rejected(
+    tmp_path: Path,
+) -> None:
     with pytest.raises(FileNotFoundError, match="Trained key not found"):
         _find_trained_key(tmp_path / "missing.bin")
 
@@ -53,7 +55,9 @@ def test_evaluate_rejects_bad_trained_key_before_loading_data(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     def fail_load_mnist(*args: object, **kwargs: object) -> None:
-        raise AssertionError("load_mnist should not be called for an invalid trained key")
+        raise AssertionError(
+            "load_mnist should not be called for an invalid trained key"
+        )
 
     monkeypatch.setattr(evaluate_module, "load_mnist", fail_load_mnist)
 

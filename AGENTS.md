@@ -44,6 +44,7 @@
 ## 4. 环境与验证
 
 - 一律用 `uv` 管理环境；不要手建 `venv` 或直接 `pip install`。改依赖时编辑 `pyproject.toml`，同步并提交 `uv.lock`。
+- 代码格式与基础 lint 用 `uv run ruff format .`、`uv run ruff check .` 处理，提交前跑 `uv run ruff format --check .`。Ruff 配置在 `pyproject.toml`，已排除 `docs/`、Markdown 与内置上游目录 `_jelly/`、`independent_search/`；不要绕过排除去重排规范源码或上游代码。
 - 最小验证环境为 `uv sync --group dev`；`baseline` / `formula_screen` 需要可选 `search` extras。数据由 `uv run python -m mnist_golf.data` 自动下载并校验 SHA-256；`data/raw/`、特征缓存与 `current.npy` 不提交。
 - 修改后的完成标准：
   1. 相关测试与全量 `uv run pytest` 通过；通过删除或放宽断言来“修复”失败不算完成。

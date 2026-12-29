@@ -88,9 +88,7 @@ def test_distribution_from_scores_respects_score_direction() -> None:
     with pytest.raises(ValueError, match="10 class scores"):
         distribution_from_scores(np.zeros(9), higher_is_better=True)
     with pytest.raises(ValueError, match="finite"):
-        distribution_from_scores(
-            np.array([0.0] * 9 + [np.nan]), higher_is_better=True
-        )
+        distribution_from_scores(np.array([0.0] * 9 + [np.nan]), higher_is_better=True)
 
 
 def _create_app():
@@ -142,9 +140,7 @@ def test_demo_updates_live_while_still_drawing() -> None:
         for spec in MODELS:
             chart = app._charts[spec.key]
             assert chart.last_probabilities is not None
-            assert chart.last_predicted == int(
-                app._digit_labels[spec.key].cget("text")
-            )
+            assert chart.last_predicted == int(app._digit_labels[spec.key].cget("text"))
             assert sum(chart.last_probabilities) == pytest.approx(1.0)
 
         # 继续划线应持续提交新帧并刷新结果，而不是只识别一次。
@@ -186,9 +182,7 @@ def test_clear_discards_inflight_results() -> None:
         root.update()
 
         assert not _has_predictions(app)
-        assert all(
-            chart.last_probabilities is None for chart in app._charts.values()
-        )
+        assert all(chart.last_probabilities is None for chart in app._charts.values())
         assert app.status_var.get().startswith("已清空")
     finally:
         _close_app(root, app)

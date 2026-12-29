@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import numpy as np
-import pytest
 
 from mnist_golf.models import (
     CODE_147,
@@ -70,7 +69,9 @@ def test_trainable_codebook():
     assert ord("\\") not in TRAINABLE_BYTES.tolist()
 
 
-def test_vectorized_inference_matches_published_metrics(features_154, features_147, mnist):
+def test_vectorized_inference_matches_published_metrics(
+    features_154, features_147, mnist
+):
     _, y_train, x_test, y_test = mnist
     f154_train, y_train_154, f154_test, y_test_154 = features_154
     f147_train, y_train_147, f147_test, y_test_147 = features_147
@@ -89,7 +90,9 @@ def test_vectorized_inference_matches_published_metrics(features_154, features_1
     assert int((p147_train == y_train).sum()) == 56687
 
 
-def test_literal_published_snippet_matches_vectorized(features_154, features_147, mnist):
+def test_literal_published_snippet_matches_vectorized(
+    features_154, features_147, mnist
+):
     _, _, x_test, _ = mnist
     f154_test = features_154[2]
     f147_test = features_147[2]
@@ -98,4 +101,3 @@ def test_literal_published_snippet_matches_vectorized(features_154, features_147
     for index in range(3):
         assert run_published_snippet(CODE_154, x_test[index]) == int(p154[index])
         assert run_published_snippet(CODE_147, x_test[index]) == int(p147[index])
-

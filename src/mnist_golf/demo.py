@@ -81,9 +81,7 @@ def distribution_from_scores(
     spread = float(logits.std())
     if spread == 0.0:
         return tuple(1.0 / DIGIT_COUNT for _ in range(DIGIT_COUNT))
-    scaled = (logits - float(logits.mean())) / (
-        spread * PROBABILITY_TEMPERATURE
-    )
+    scaled = (logits - float(logits.mean())) / (spread * PROBABILITY_TEMPERATURE)
     scaled = scaled - float(scaled.max())
     weights = np.exp(scaled)
     probabilities = weights / float(weights.sum())
@@ -206,12 +204,8 @@ def preprocess_canvas(image: Image.Image) -> np.ndarray:
         center_y = (new_height - 1) / 2.0
 
     target = (MODEL_INPUT_SIZE - 1) / 2.0
-    offset_x = max(
-        0, min(MODEL_INPUT_SIZE - new_width, round(target - center_x))
-    )
-    offset_y = max(
-        0, min(MODEL_INPUT_SIZE - new_height, round(target - center_y))
-    )
+    offset_x = max(0, min(MODEL_INPUT_SIZE - new_width, round(target - center_x)))
+    offset_y = max(0, min(MODEL_INPUT_SIZE - new_height, round(target - center_y)))
 
     framed = Image.new("L", (MODEL_INPUT_SIZE, MODEL_INPUT_SIZE), 0)
     framed.paste(digit, (offset_x, offset_y))
@@ -236,8 +230,7 @@ def _mix_color(color_a: str, color_b: str, weight_a: float) -> str:
     a = tuple(int(color_a[index : index + 2], 16) for index in (1, 3, 5))
     b = tuple(int(color_b[index : index + 2], 16) for index in (1, 3, 5))
     return "#" + "".join(
-        f"{round(x * weight_a + y * (1.0 - weight_a)):02x}"
-        for x, y in zip(a, b)
+        f"{round(x * weight_a + y * (1.0 - weight_a)):02x}" for x, y in zip(a, b)
     )
 
 
@@ -311,13 +304,9 @@ class DistributionChart:
     ) -> None:
         self.last_probabilities = probabilities
         self.last_predicted = predicted
-        for digit, (label_item, bar_item, percent_item, y) in enumerate(
-            self._rows
-        ):
+        for digit, (label_item, bar_item, percent_item, y) in enumerate(self._rows):
             probability = min(1.0, max(0.0, float(probabilities[digit])))
-            x2 = self.BAR_LEFT + probability * (
-                self.BAR_RIGHT - self.BAR_LEFT
-            )
+            x2 = self.BAR_LEFT + probability * (self.BAR_RIGHT - self.BAR_LEFT)
             is_prediction = digit == predicted
             fill = self.accent if is_prediction else self.accent_dim
             text_fill = self.accent if is_prediction else MUTED
@@ -359,9 +348,7 @@ class DemoApp:
         self.root = root
         self.image = Image.new("L", (CANVAS_SIZE, CANVAS_SIZE), 0)
         self._last_point: tuple[int, int] | None = None
-        self._empty_photo = ImageTk.PhotoImage(
-            Image.new("RGB", (112, 112), CANVAS_BG)
-        )
+        self._empty_photo = ImageTk.PhotoImage(Image.new("RGB", (112, 112), CANVAS_BG))
         self._preview_photo = self._empty_photo
         self._digit_labels: dict[str, tk.Label] = {}
         self._meta_labels: dict[str, tk.Label] = {}
@@ -371,9 +358,7 @@ class DemoApp:
         self._worker_cv = threading.Condition()
         self._pending_input: np.ndarray | None = None
         self._pending_seq = 0
-        self._worker_result: (
-            tuple[int, list[Prediction] | Exception] | None
-        ) = None
+        self._worker_result: tuple[int, list[Prediction] | Exception] | None = None
         self._next_seq = 0
         self._shown_seq = 0
         self._worker_stop = False
@@ -836,9 +821,7 @@ class DemoApp:
             for spec in MODELS
         )
         if len(set(digits)) == 1:
-            self.status_var.set(
-                f"实时识别：三个模型一致预测 {digits[0]}（{summary}）"
-            )
+            self.status_var.set(f"实时识别：三个模型一致预测 {digits[0]}（{summary}）")
         else:
             self.status_var.set(f"实时识别：{summary}")
 

@@ -51,14 +51,21 @@ def main() -> None:
             d_z = (pred_prob - one_hot) / n
             d_w = -beta * (features.T @ d_z)
             d_probs = d_w @ code.T
-            d_latent = probs * (d_probs - (d_probs * probs).sum(1, keepdims=True)) / temperature
+            d_latent = (
+                probs
+                * (d_probs - (d_probs * probs).sum(1, keepdims=True))
+                / temperature
+            )
             m = 0.9 * m + 0.1 * d_latent
             v = 0.999 * v + 0.001 * d_latent * d_latent
             m_hat = m / (1 - 0.9**step)
             v_hat = v / (1 - 0.999**step)
             latent = latent - lr * m_hat / (np.sqrt(v_hat) + 1e-8)
         train_acc = float((np.argmin(features @ weights, 1) == y_train).mean() * 100)
-        print(f"[{time.time()-start:6.1f}s] {label:10s} loss={loss:.4f} train_acc={train_acc:.2f}%", flush=True)
+        print(
+            f"[{time.time() - start:6.1f}s] {label:10s} loss={loss:.4f} train_acc={train_acc:.2f}%",
+            flush=True,
+        )
         return latent, train_acc
 
     phases = [
@@ -70,7 +77,9 @@ def main() -> None:
     ]
     continuous_train = 0.0
     for temperature, steps, lr, beta, label in phases:
-        logits, continuous_train = adam_phase(logits, temperature, steps, lr, beta, label)
+        logits, continuous_train = adam_phase(
+            logits, temperature, steps, lr, beta, label
+        )
 
     chosen = np.argmax(softmax(logits / 0.04, axis=1), axis=1)
     weights = code[chosen]  # 57 x 10
@@ -83,7 +92,9 @@ def main() -> None:
     sub_f = features[subset]
     sub_y = y_train[subset]
     beta = 0.3
-    chosen_indices = np.array([np.flatnonzero(base == b)[0] for b in base[chosen]], dtype=int)
+    chosen_indices = np.array(
+        [np.flatnonzero(base == b)[0] for b in base[chosen]], dtype=int
+    )
     # These are the negative scores, used as logits for cross-entropy.
     total_loss = -beta * (sub_f @ code[chosen_indices])
     n_bytes = len(base)
@@ -94,26 +105,48 @@ def main() -> None:
         order = np.random.default_rng(sweep).permutation(57)
         for j in order:
             delta = code - code[chosen_indices[j]]
-            cand = total_loss[:, None, :] - (beta * sub_f[:, j])[:, None, None] * delta[None, :, :]
+            cand = (
+                total_loss[:, None, :]
+                - (beta * sub_f[:, j])[:, None, None] * delta[None, :, :]
+            )
             mx = cand.max(2, keepdims=True)
             lse = np.log(np.exp(cand - mx).sum(2)) + mx[:, :, 0]
-            losses = (lse - cand[np.arange(m_sub)[:, None], np.arange(n_bytes)[None, :], sub_y[:, None]]).mean(0)
+            losses = (
+                lse
+                - cand[
+                    np.arange(m_sub)[:, None],
+                    np.arange(n_bytes)[None, :],
+                    sub_y[:, None],
+                ]
+            ).mean(0)
             best = int(np.argmin(losses))
-            if best != chosen_indices[j] and losses[best] < losses[chosen_indices[j]] - 1e-7:
-                total_loss = total_loss - (beta * sub_f[:, j])[:, None] * (
-                    code[best] - code[chosen_indices[j]]
-                )[None, :]
+            if (
+                best != chosen_indices[j]
+                and losses[best] < losses[chosen_indices[j]] - 1e-7
+            ):
+                total_loss = (
+                    total_loss
+                    - (beta * sub_f[:, j])[:, None]
+                    * (code[best] - code[chosen_indices[j]])[None, :]
+                )
                 chosen_indices[j] = best
                 changed += 1
         sweeps_done = sweep + 1
-        print(f"[{time.time()-start:6.1f}s] coordinate sweep {sweep+1}: changed={changed}", flush=True)
+        print(
+            f"[{time.time() - start:6.1f}s] coordinate sweep {sweep + 1}: changed={changed}",
+            flush=True,
+        )
         if changed == 0:
             break
 
     final_weights = code[chosen_indices]
-    final_train = float((np.argmin(features @ final_weights, 1) == y_train).mean() * 100)
+    final_train = float(
+        (np.argmin(features @ final_weights, 1) == y_train).mean() * 100
+    )
     # Test split is evaluated exactly once, after every training decision.
-    final_test = float((np.argmin(test_features @ final_weights, 1) == y_test).mean() * 100)
+    final_test = float(
+        (np.argmin(test_features @ final_weights, 1) == y_test).mean() * 100
+    )
     key = bytes(base[chosen_indices].astype(np.uint8).tolist())
     result = {
         "note": (

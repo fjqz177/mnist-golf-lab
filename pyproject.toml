@@ -21,6 +21,7 @@ search = [
 [dependency-groups]
 dev = [
     "pytest>=8",
+    "ruff==0.17.8",
 ]
 
 [build-system]
@@ -36,3 +37,17 @@ addopts = "-q"
 filterwarnings = [
     "ignore:NotImplemented should not be used in a boolean context:DeprecationWarning",
 ]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 88
+extend-exclude = [
+    "docs",
+    "*.md",
+    "src/mnist_golf/_jelly",
+    "src/mnist_golf/independent_search",
+]
+force-exclude = true
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F"]

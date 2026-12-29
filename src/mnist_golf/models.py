@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from .features import extract_features_batch, extract_features_one
+from .features import extract_features_batch
 
 # Canonical three-line forms. Joining "@" with "fft.irfftn" is semantically
 # identical to the line-wrapped form displayed by X, and is exactly 154/147
@@ -13,17 +13,17 @@ KEY_154 = b"+0GZe1hI-YUmra./_J&UyWxx=xq3f+2_e|#p&fw&0 &SsG-R.b%]Ho@9P"
 KEY_147 = b" u (:&hIWY!Wra./QZK1I-ffSx{3*}skoQS+&zwO0z&SsG}].b%Sv~"
 
 CODE_154 = (
-    'from numpy import*\n'
-    'd=gradient\n'
+    "from numpy import*\n"
+    "d=gradient\n"
     'p=argmin([*b"' + KEY_154.decode("ascii") + '"]**c_[11:21]@'
-    'fft.irfftn(X*d(d(X))).T[:,:3].flat[:57])'
+    "fft.irfftn(X*d(d(X))).T[:,:3].flat[:57])"
 )
 
 CODE_147 = (
-    'from numpy import*\n'
-    'd=gradient\n'
+    "from numpy import*\n"
+    "d=gradient\n"
     'p=argmin([*b"' + KEY_147.decode("ascii") + '"]**c_[11:21]@'
-    'fft.irfftn(X*d(d(X))).T[:3,:3].flat)'
+    "fft.irfftn(X*d(d(X))).T[:3,:3].flat)"
 )
 
 # Byte values used by the discrete search: printable ASCII minus quote and

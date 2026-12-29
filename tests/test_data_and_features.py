@@ -52,7 +52,9 @@ def test_closed_form_irfft_formula(mnist):
     c = np.fft.ifftn(product_map(mnist[2][0]), axes=(0, 1, 2))
     y = np.fft.irfft(c, n=54, axis=-1)
     n = np.arange(54)
-    total = np.real(c[..., 0])[..., None] + ((-1.0) ** n) * np.real(c[..., 27])[..., None]
+    total = (
+        np.real(c[..., 0])[..., None] + ((-1.0) ** n) * np.real(c[..., 27])[..., None]
+    )
     for k in range(1, 27):
         total = total + 2 * np.real(
             c[..., k][..., None] * np.exp(2j * np.pi * k * n / 54)
@@ -67,12 +69,22 @@ def test_feature_selection_mapping_and_147_inclusion(mnist, features_154, featur
     yt = y.T  # (n=54, r=28, beta=2, alpha=3)
     # C-order: index = 168*n + 6*r + 3*beta + alpha before row truncation.
     full = np.array(
-        [yt[n, r, beta, alpha] for n in range(4) for r in range(3)
-         for beta in range(2) for alpha in range(3)]
+        [
+            yt[n, r, beta, alpha]
+            for n in range(4)
+            for r in range(3)
+            for beta in range(2)
+            for alpha in range(3)
+        ]
     )
     selected54 = np.array(
-        [yt[n, r, beta, alpha] for n in range(3) for r in range(3)
-         for beta in range(2) for alpha in range(3)]
+        [
+            yt[n, r, beta, alpha]
+            for n in range(3)
+            for r in range(3)
+            for beta in range(2)
+            for alpha in range(3)
+        ]
     )
     assert np.array_equal(extract_features_one(image, "154"), full[:57])
     assert np.array_equal(extract_features_one(image, "147"), selected54)
@@ -86,4 +98,3 @@ def test_feature_selection_mapping_and_147_inclusion(mnist, features_154, featur
     assert np.array_equal(f154_test[:, :54], f147_test)
     assert f154_train.shape == (60000, 57)
     assert f147_train.shape == (60000, 54)
-
