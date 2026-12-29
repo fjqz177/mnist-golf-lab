@@ -3,6 +3,7 @@ name = "mnist-golf-lab"
 version = "0.1.0"
 description = "Reproduction, verification, and mathematical explainer for the 154/147/130-byte MNIST classifiers"
 readme = "README.md"
+license = "MIT"
 requires-python = ">=3.12,<3.15"
 dependencies = [
     "numpy>=2.2,<3",

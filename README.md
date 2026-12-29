@@ -116,6 +116,7 @@ mnist-golf-lab/
 ├── .gitignore                                    忽略 local/、.venv/、__pycache__/ 与构建产物
 ├── .python-version                               固定 Python 3.13
 ├── AGENTS.md                                     Agent 工作指南：文档路由、口径红线、实现契约、验证与提交约定
+├── LICENSE                                       MIT 许可证：本仓库原创代码；上游目录保留各自许可
 ├── README.md                                     本文件：结论总表、复现命令、文档导航、项目结构
 ├── docs/                                         说明文档；evidence/ 只放外部一手证据
 │   ├── 01-article-review.md                      原文与事实核验：逐项核对、精确代码、130 口径、训练公开程度
@@ -221,7 +222,7 @@ mnist-golf-lab/
 | 位置 | 进 Git | 放什么 |
 |---|---|---|
 | `src/`、`tests/`、`docs/`、`results/` | ✅ 提交 | 代码、测试、说明文档与外部一手证据、规范结果与审计证据 |
-| 根目录配置文件（`pyproject.toml`、`uv.lock`、`.python-version`、`.gitignore`、`README.md`、`AGENTS.md`） | ✅ 提交 | 环境、依赖、文档与仓库约定 |
+| 根目录配置文件（`pyproject.toml`、`uv.lock`、`.python-version`、`.gitignore`、`README.md`、`AGENTS.md`、`LICENSE`） | ✅ 提交 | 环境、依赖、文档、仓库约定与 MIT 许可证 |
 | `local/` | ❌ 忽略 | 下载的 MNIST、特征缓存、训练中间文件、本地重训、pytest/ruff 缓存；删了可按命令重建 |
 | `.venv/`、`__pycache__/` | ❌ 忽略 | 运行环境与字节码缓存 |
 
@@ -242,6 +243,9 @@ mnist-golf-lab/
 
 ## 许可与致谢
 
+- **本仓库原创代码**以 [MIT 许可证](LICENSE) 发布（Copyright © 2026 fjqz177），并在 `pyproject.toml` 中以 SPDX 表达式 `MIT` 声明。
+- `src/mnist_golf/_jelly/` 与 `src/mnist_golf/independent_search/` 是上游 MIT 代码及其改编，不属于本仓库版权；它们保留各自的来源说明与许可文件，使用时请同时遵守其条款。
+- `docs/evidence/` 中的推文原文、截图与原始 JSON 是第三方作者的内容，仅为核验与评论而引用，**不在本仓库 MIT 许可的授权范围内**，相关权利归原作者所有。
 - 原始 154 字节分类器：Miles Cranmer；原始 147/130 字节版本：@SolsticeEm73365（aiusecaneverything）。
 - 离散搜索代码改编自 [paul-tian/mnist-154](https://github.com/paul-tian/mnist-154)（MIT），其上游为 [ajanraj/mnist](https://github.com/ajanraj/mnist)（MIT）；许可证分别在 `src/mnist_golf/independent_search/LICENSE`。
 - Jelly 解释器内置自 [DennisMitchell/jellylanguage](https://github.com/DennisMitchell/jellylanguage)（MIT），许可证在 `src/mnist_golf/_jelly/LICENSE.txt`。
