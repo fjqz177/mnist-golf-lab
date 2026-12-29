@@ -24,6 +24,10 @@
 
 ```text
 src/mnist_golf/
+├── paths.py                     所有默认路径的唯一来源（锚定仓库根）
+├── storage.py                   原子写 NPZ/NPY（精确路径，不自动加后缀）
+├── cli.py                       CLI 正整数/非负整数参数校验
+├── thread_env.py                导入 NumPy 前设置线程环境变量（默认单线程）
 ├── independent_search/
 │   ├── prepare.py               生成只含训练集的 train.npz
 │   ├── blocks.py                教师模型、曲率、退火包装（Python）
@@ -50,10 +54,13 @@ uv sync --all-extras
 
 `blocks.py` 会：
 
-1. 找到 `g++`/`clang++`；
-2. 把 `blocks.cpp` 编译到系统临时目录的 `mnist_golf_154_engine/search.dll`（Windows）或 `search.so`；
-3. 用 `ctypes.CDLL` 加载；
-4. 在 Windows 上自动把 MinGW 的 DLL 目录加入搜索路径，并用 `winmode=0` 加载（这部分是针对原始 POSIX 实现做的移植修补）。
+1. 查找 `g++` 或 `clang++`；找不到时抛出明确的 `RuntimeError`，提示安装编译器并加入 `PATH`；
+2. 按 `blocks.cpp` 内容 SHA-256 的前 16 位命名共享库，所有平台都编译到系统临时目录 `mnist_golf_154_engine/` 下的 `search-<hash>.dll`（Windows）或 `search-<hash>.so`（Linux/macOS），不写入源码树；
+3. 编译时先写入该目录下唯一的临时文件，完成后用原子替换改名为最终文件，失败则清理临时文件；
+4. 用 `ctypes.CDLL` 加载；
+5. 在 Windows 上自动把 MinGW 的 DLL 目录加入搜索路径，并用 `winmode=0` 加载（这部分是针对原始 POSIX 实现做的移植修补）。
+
+训练入口 `train.py`、`search.py` 与 `blocks.py` 在导入 NumPy 前导入 `thread_env`，把未显式设置的 `OPENBLAS_NUM_THREADS`、`OMP_NUM_THREADS`、`MKL_NUM_THREADS` 默认为 `1`；已有显式值不会被覆盖。下面 §3.3 显式设置环境变量的命令仍然可用，但不再是必需。
 
 ### 3.2 训练命令
 
@@ -65,9 +72,9 @@ uv run python -m mnist_golf.train --outdir local/runs/own_train --trials 4
 
 可选参数：
 
-- `--trials 8`：跑 8 组独立随机种子；默认 4；
-- `--seed-offset N`：换一批种子（每组 seed 与 trial id 决定）；
-- `--train-npz PATH`：复用已生成的特征 NPZ（只含训练集）。
+- `--trials 8`：正整数（≥1），跑 8 组独立随机种子；默认 4；
+- `--seed-offset N`：非负整数（≥0），换一批种子（每组 seed 与 trial id 决定）；默认 0；
+- `--train-npz PATH`：复用已生成的特征 NPZ（只含 `x`、`y`；`search.py` 加载时校验键、形状 `(N,57)`/`(N,)`、标签 0–9、特征有限值，以及可选 `split` 元数据若存在必须为 `"train"`）。
 
 输出（以 `--outdir local/runs/own_train` 为例）：
 
@@ -125,9 +132,13 @@ trial 7  loss=0.067108  key=`uft&DhEVY!Wra<%[KK*5Wkx#x%df[Hko|SDEfUN0h/-3GOR.b%q
 
 ### 4.1 数据准备（`prepare.py`）
 
-- 只从 `load_or_build_features(variant="154")` 取出训练部分 `f_train`（60000×57）和 `y_train`；
-- 写成 `local/cache/train.npz`，**不写测试集**；
-- 这样保证训练代码物理上拿不到测试图。
+- 训练准备调用 `load_or_build_train_features(variant="154")`，只访问训练划分或训练数组：
+  - 若 combined 缓存 `local/cache/features_mnist_154.npz` 存在且元数据匹配，只读取其中的 `f_train`（60000×57 特征）与 `y_train`（标签）两个键，不读取测试数组；
+  - 否则若独立的仅训练缓存 `local/cache/features_mnist_154_train.npz` 存在且有效，直接读取；
+  - 若以上缓存均不可用（缺失、元数据不匹配或数组非法），才调用 `load_train_mnist()` 只加载官方训练 IDX 文件（`train-images-idx3-ubyte.gz`、`train-labels-idx1-ubyte.gz`），提取 60,000 张训练图的特征并写入仅训练缓存。
+- 特征缓存带 JSON `metadata`（`version=2`、`variant`、解析后的 `data_dir`、`split`），元数据缺失/不匹配或数组非法会自动重建；显式传入不同的 `data_dir` 会使用带路径哈希后缀的独立缓存文件；缓存写入为“临时文件 + 原子替换”。
+- `prepare.py` 再通过 `storage.save_npz` 写出 `local/cache/train.npz`，其中只有 `x`（60000×57 特征）和 `y`（int64 标签），**不写测试集**；写入精确路径，不会被 NumPy 自动追加后缀。
+- 因此在干净环境中只提供训练划分文件就能完成训练准备，训练过程不会打开测试文件；`search.py` 也只读取 `train.npz`。
 
 ### 4.2 连续教师（`blocks.py: Dataset`）
 
@@ -177,7 +188,7 @@ trial 7  loss=0.067108  key=`uft&DhEVY!Wra<%[KK*5Wkx#x%df[Hko|SDEfUN0h/-3GOR.b%q
 
 ### 5.1 实验设置
 
-- 仅使用训练集前 5,000 张图：前 3,000 张拟合，后 2,000 张验证；
+- 通过 `load_train_mnist()` 只读取训练划分，并取前 5,000 张图使用：前 3,000 张拟合，后 2,000 张验证；
 - 对每张图计算点式导数：
 
 $$
@@ -268,15 +279,15 @@ uv run python -m mnist_golf.baseline
 
 ## 7. 复现训练的注意事项
 
-1. **不要把测试集放进训练 NPZ**：`prepare.py` 只写训练部分；`search.py` 只读该 NPZ。
+1. **不要把测试集放进训练 NPZ**：`prepare.py` 通过只读训练接口生成仅训练 NPZ；`search.py` 只读该 NPZ，并校验 `x`/`y` 键、形状 `(N,57)`/`(N,)`、标签 0–9、特征有限，以及可选 `split` 元数据若存在必须为 `"train"`。
 2. **编译器/浮点环境会改变轨迹**：`-march=native -O3 -ffast-math`、`shuffle` 实现、线程调度都会影响离散搜索。要复现“某一条”轨迹需固定编译器、线程数和种子；不同机器应期待同量级、不同 key。
-3. **Windows 需要 MSYS2 DLL 搜索修补**：本仓库已在 `blocks.py` 处理；Linux/macOS 使用临时目录外的缓存构建。
+3. **共享库缓存与编译器查找**：本仓库已在 `blocks.py` 处理 Windows 的 MSYS2 DLL 搜索路径与 `winmode=0`；所有平台都把共享库编译到系统临时目录 `mnist_golf_154_engine/`，按 `blocks.cpp` 内容 SHA-256 前 16 位命名为 `search-<hash>.dll/.so`，先写唯一临时文件再原子替换；找不到 `g++`/`clang++` 时会抛明确 `RuntimeError`。
 4. **训练器选择的是训练目标，不是测试准确率**：如果拿测试分数反复挑 trial，就会引入测试集选择偏差；我们没有这样做。
 5. **原始 154 字节 key 随时可复现**：即使重新训练不能精确复刻原作者搜索，用原帖 57 字节字符串仍可精确得到 95.11%，也可复现 147 的 95.26%；自训 94.76% 是额外的“训练代码可运行”证据，不冒充原权重。
 
 ## 8. 许可与致谢
 
 - `src/mnist_golf/independent_search/` 的 `blocks.py`、`blocks.cpp` 及算法结构改编自 [paul-tian/mnist-154](https://github.com/paul-tian/mnist-154)（MIT），其原始版本来自由 [ajanraj/mnist](https://github.com/ajanraj/mnist) 的 MIT 训练器；许可证保留在该目录下。
-- 我们对参考实现做了：Windows/MinGW 共享库加载与缓存修补、包内模块化、`--trials/--seed-offset/--outdir` 参数、结构化训练摘要、只读写训练 NPZ 的入口整合。
+- 我们对参考实现做了：Windows/MinGW 共享库加载、按 `blocks.cpp` 源码哈希命名与原子替换的跨平台临时目录缓存、包内模块化、`--trials/--seed-offset/--outdir` 参数、结构化训练摘要、只读写训练 NPZ 的入口整合。
 - 130 字节 Jelly 运行器内置 [DennisMitchell/jellylanguage](https://github.com/DennisMitchell/jellylanguage)（MIT），许可证在 `src/mnist_golf/_jelly/LICENSE.txt`。
 - 原始分类器与 130 字节程序版权归各自作者；本仓库用于复现、核验与教学。

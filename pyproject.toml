@@ -15,7 +15,7 @@ dependencies = [
 [project.optional-dependencies]
 search = [
     "pysr>=1.5",
-    "scikit-learn>=1.5",
+    "scikit-learn>=1.10",
 ]
 
 [dependency-groups]

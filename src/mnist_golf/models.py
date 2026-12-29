@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from .features import extract_features_batch
+from .features import extract_features_batch, validate_image
 
 # Canonical three-line forms. Joining "@" with "fft.irfftn" is semantically
 # identical to the line-wrapped form displayed by X, and is exactly 154/147
@@ -31,8 +31,20 @@ CODE_147 = (
 TRAINABLE_BYTES = np.array(
     [b for b in range(32, 127) if chr(b) not in '"\\'], dtype=np.uint8
 )
+_ALLOWED_KEY_VALUES = frozenset(int(value) for value in TRAINABLE_BYTES)
 
 POWERS = np.arange(11, 21, dtype=np.int64)
+
+
+def validate_key_bytes(key: bytes) -> bytes:
+    """Validate a 57-byte key from the 93-byte printable ASCII codebook."""
+    if len(key) != 57:
+        raise ValueError(f"Trained key must be 57 bytes, got {len(key)}")
+    if any(value not in _ALLOWED_KEY_VALUES for value in key):
+        raise ValueError(
+            "Trained key must use only the 93-byte printable ASCII codebook"
+        )
+    return key
 
 
 def byte_weight_matrix(key: bytes | str) -> np.ndarray:
@@ -75,7 +87,7 @@ def predict_147(images: np.ndarray) -> np.ndarray:
 
 def run_published_snippet(code: str, image: np.ndarray) -> int:
     """Execute a published snippet verbatim on one 28x28 image."""
-    namespace: dict[str, object] = {"X": image}
+    namespace: dict[str, object] = {"X": validate_image(image)}
     exec(code, namespace)
     return int(namespace["p"])
 

@@ -1,19 +1,18 @@
 """Adapted from ajanraj/mnist (MIT, see LICENSE). Independent 57-byte experiment."""
 
+import hashlib
 import os
 import shutil
 from ctypes import CDLL, c_float, c_int
 from pathlib import Path
 from subprocess import run
 from tempfile import gettempdir
+from uuid import uuid4
 
-os.environ["OPENBLAS_NUM_THREADS"] = "1"
-os.environ["OMP_NUM_THREADS"] = "1"
-os.environ["MKL_NUM_THREADS"] = "1"
+from .. import thread_env as _thread_env  # noqa: F401 - sets BLAS env before NumPy
 
 import numpy as np
 from scipy.optimize import minimize
-
 
 
 TEMP = 1.47
@@ -26,32 +25,46 @@ def build_engine() -> CDLL:
     # On Windows, MinGW-compiled libraries depend on DLLs shipped next to
     # g++. Python's secure DLL loader does not search PATH unless winmode=0.
     compiler = shutil.which("g++") or shutil.which("clang++")
-    if compiler and os.name == "nt":
+    if compiler is None:
+        raise RuntimeError(
+            "No C++20 compiler found: install g++ or clang++ and add it to PATH."
+        )
+    if os.name == "nt":
         os.environ["PATH"] = (
             str(Path(compiler).resolve().parent) + os.pathsep + os.environ.get("PATH", "")
         )
+    cpp = Path(__file__).with_name("blocks.cpp")
+    digest = hashlib.sha256(cpp.read_bytes()).hexdigest()[:16]
+    suffix = ".dll" if os.name == "nt" else ".so"
     build = Path(gettempdir()) / "mnist_golf_154_engine"
     build.mkdir(parents=True, exist_ok=True)
-    library = build / ("search.dll" if os.name == "nt" else "search.so")
-    cpp = Path(__file__).with_name("blocks.cpp")
-    if not library.exists() or library.stat().st_mtime < cpp.stat().st_mtime:
-        run(
-            [
-                compiler or "g++",
-                "-std=c++20",
-                "-shared",
-                "-fPIC",
-                "-march=native",
-                "-O3",
-                "-ffast-math",
-
-                "-fno-math-errno",
-                str(cpp),
-                "-o",
-                str(library),
-            ],
-            check=True,
-        )
+    library = build / f"search-{digest}{suffix}"
+    if not library.exists():
+        temp = build / f".search-{digest}.{os.getpid()}.{uuid4().hex}{suffix}"
+        try:
+            run(
+                [
+                    compiler,
+                    "-std=c++20",
+                    "-shared",
+                    "-fPIC",
+                    "-march=native",
+                    "-O3",
+                    "-ffast-math",
+                    "-fno-math-errno",
+                    str(cpp),
+                    "-o",
+                    str(temp),
+                ],
+                check=True,
+            )
+            try:
+                os.replace(temp, library)
+            except OSError:
+                if not library.exists():
+                    raise
+        finally:
+            temp.unlink(missing_ok=True)
     try:
         native = CDLL(str(library), winmode=0)
     except TypeError:

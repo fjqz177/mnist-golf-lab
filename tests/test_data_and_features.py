@@ -1,13 +1,68 @@
 from __future__ import annotations
 
-import numpy as np
+import gzip
+import hashlib
+import io
+import struct
+from pathlib import Path
 
+import numpy as np
+import pytest
+
+import mnist_golf.data as data_module
+from mnist_golf.data import (
+    MNIST_FILES,
+    download_mnist,
+    load_mnist,
+    load_train_mnist,
+)
 from mnist_golf.features import (
     derivatives,
     extract_features_one,
     product_map,
     transformed_map,
 )
+
+
+def _image_idx_bytes(images: np.ndarray) -> bytes:
+    count, rows, cols = images.shape
+    return struct.pack(">IIII", 2051, count, rows, cols) + images.tobytes()
+
+
+def _label_idx_bytes(labels: np.ndarray) -> bytes:
+    return struct.pack(">II", 2049, len(labels)) + labels.tobytes()
+
+
+def _write_gzip_idx(path: Path, raw: bytes) -> str:
+    payload = gzip.compress(raw, mtime=0)
+    path.write_bytes(payload)
+    return hashlib.sha256(payload).hexdigest()
+
+
+def _write_fake_train(
+    root: Path, monkeypatch: pytest.MonkeyPatch
+) -> tuple[np.ndarray, np.ndarray]:
+    images = np.zeros((3, 28, 28), dtype=np.uint8)
+    images[0, 0, 0] = 1
+    images[1, 10, 10] = 127
+    images[2, 27, 27] = 255
+    labels = np.array([1, 4, 9], dtype=np.uint8)
+
+    files = dict(MNIST_FILES)
+    files["train-images-idx3-ubyte.gz"] = {
+        **files["train-images-idx3-ubyte.gz"],
+        "sha256": _write_gzip_idx(
+            root / "train-images-idx3-ubyte.gz", _image_idx_bytes(images)
+        ),
+    }
+    files["train-labels-idx1-ubyte.gz"] = {
+        **files["train-labels-idx1-ubyte.gz"],
+        "sha256": _write_gzip_idx(
+            root / "train-labels-idx1-ubyte.gz", _label_idx_bytes(labels)
+        ),
+    }
+    monkeypatch.setattr(data_module, "MNIST_FILES", files)
+    return images, labels
 
 
 def test_mnist_shapes_and_first_labels(mnist):
@@ -98,3 +153,61 @@ def test_feature_selection_mapping_and_147_inclusion(mnist, features_154, featur
     assert np.array_equal(f154_test[:, :54], f147_test)
     assert f154_train.shape == (60000, 57)
     assert f147_train.shape == (60000, 54)
+
+
+def test_load_train_mnist_reads_only_training_files(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    images, labels = _write_fake_train(tmp_path, monkeypatch)
+
+    assert not (tmp_path / "t10k-images-idx3-ubyte.gz").exists()
+    loaded_images, loaded_labels = load_train_mnist(tmp_path)
+
+    assert loaded_images.shape == images.shape
+    assert loaded_images.dtype == np.uint8
+    assert np.array_equal(loaded_images, images)
+    assert loaded_labels.dtype == np.uint8
+    assert np.array_equal(loaded_labels, labels)
+    with pytest.raises(FileNotFoundError):
+        load_mnist(tmp_path)
+
+
+def test_download_mnist_recovers_corrupt_training_files(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    payloads = {
+        "train-images-idx3-ubyte.gz": b"verified train images payload",
+        "train-labels-idx1-ubyte.gz": b"verified train labels payload",
+    }
+    files = dict(MNIST_FILES)
+    for filename, payload in payloads.items():
+        files[filename] = {
+            **files[filename],
+            "sha256": hashlib.sha256(payload).hexdigest(),
+        }
+        (tmp_path / filename).write_bytes(b"corrupted " + filename.encode("ascii"))
+    monkeypatch.setattr(data_module, "MNIST_FILES", files)
+
+    calls: list[str] = []
+
+    def fake_urlopen(url: str, timeout: float = 0.0) -> io.BytesIO:
+        calls.append(url)
+        assert timeout == data_module.DOWNLOAD_TIMEOUT_SECONDS
+        filename = url.rsplit("/", 1)[-1]
+        return io.BytesIO(payloads[filename])
+
+    monkeypatch.setattr(data_module.urllib.request, "urlopen", fake_urlopen)
+
+    result = download_mnist(tmp_path, splits=("train",))
+
+    assert result == tmp_path
+    for filename, payload in payloads.items():
+        assert (tmp_path / filename).read_bytes() == payload
+    assert len(calls) == 2
+    assert sorted(path.name for path in tmp_path.iterdir()) == sorted(payloads)
+    assert not (tmp_path / "t10k-images-idx3-ubyte.gz").exists()
+    assert not (tmp_path / "t10k-labels-idx1-ubyte.gz").exists()
+    assert [path.name for path in tmp_path.iterdir() if ".part" in path.name] == []
+
+    download_mnist(tmp_path, splits=("train",))
+    assert len(calls) == 2

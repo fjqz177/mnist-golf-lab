@@ -16,9 +16,13 @@ import json
 import time
 from pathlib import Path
 
+from .. import thread_env as _thread_env  # noqa: F401 - sets BLAS env before NumPy
+
 import numpy as np
 
-from ..paths import resolve_cli_path
+from ..cli import non_negative_int, positive_int
+from ..paths import default_own_train_dir, resolve_cli_path
+from ..storage import save_npy
 from .blocks import *  # noqa: F401,F403 - shared search engine and Dataset
 
 
@@ -40,7 +44,7 @@ def train(x, y, trial: int, outdir: Path) -> tuple[float, bytes]:
     def report(label, qs):
         acc = [round(100 * float(score(q)), 4) for q in qs]
         print(label, round(time.time() - start, 1), acc, flush=True)
-        np.save(outdir / "current.npy", np.stack(qs))
+        save_npy(outdir / "current.npy", np.stack(qs))
 
     with cf.ThreadPoolExecutor(8) as pool:
         pop = np.vstack(list(pool.map(init, range(40))))
@@ -62,20 +66,54 @@ def train(x, y, trial: int, outdir: Path) -> tuple[float, bytes]:
     return float(op.loss([pop[0]])[0]), op.encode(pop[0])
 
 
+def load_training_npz(path: str | Path) -> tuple[np.ndarray, np.ndarray]:
+    """Load and validate the train-only NPZ supplied to the search."""
+    with np.load(path, allow_pickle=False) as archive:
+        missing = [key for key in ("x", "y") if key not in archive.files]
+        if missing:
+            raise ValueError(f"Training NPZ {path} is missing arrays: {missing}")
+        if "split" in archive.files:
+            split = archive["split"]
+            value = split.item() if split.ndim == 0 else None
+            if isinstance(value, bytes):
+                value = value.decode("utf-8")
+            if value != "train":
+                raise ValueError(
+                    f"Training NPZ {path} must contain only the train split"
+                )
+        x = np.asarray(archive["x"])
+        y = np.asarray(archive["y"])
+    if x.ndim != 2 or x.shape[1] != 57:
+        raise ValueError(f"Training features must have shape (N, 57), got {x.shape}")
+    if y.shape != (len(x),):
+        raise ValueError(f"Training labels must have shape ({len(x)},), got {y.shape}")
+    if not np.issubdtype(x.dtype, np.number):
+        raise ValueError(f"Training features must be numeric, got dtype {x.dtype}")
+    if not np.issubdtype(y.dtype, np.integer):
+        raise ValueError(f"Training labels must be integers, got dtype {y.dtype}")
+    if len(y) == 0:
+        raise ValueError("Training NPZ must contain at least one row")
+    if int(y.min()) < 0 or int(y.max()) > 9:
+        raise ValueError("Training labels must be digits in 0..9")
+    if not np.all(np.isfinite(x)):
+        raise ValueError("Training features must be finite")
+    return x, y.astype(np.int64)
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("data", help="NPZ with x (N,57) features and y labels")
     parser.add_argument("--outdir", default=None, help="default: local/runs/own_train")
-    parser.add_argument("--trials", type=int, default=4)
-    parser.add_argument("--seed-offset", type=int, default=0)
+    parser.add_argument("--trials", type=positive_int, default=4)
+    parser.add_argument("--seed-offset", type=non_negative_int, default=0)
     args = parser.parse_args(argv)
-    outdir = resolve_cli_path(args.outdir, "local", "runs", "own_train")
+    outdir = resolve_cli_path(args.outdir, default_own_train_dir())
+    data_x, data_y = load_training_npz(args.data)
     outdir.mkdir(parents=True, exist_ok=True)
-    data = np.load(args.data)
     trials: list[tuple[float, bytes, int]] = []
     for index in range(args.trials):
         trial = args.seed_offset + index
-        loss, key = train(data["x"], data["y"], trial, outdir)
+        loss, key = train(data_x, data_y, trial, outdir)
         print("trial", trial, loss, key, flush=True)
         (outdir / f"trial{trial}.bin").write_bytes(key)
         trials.append((loss, key, trial))

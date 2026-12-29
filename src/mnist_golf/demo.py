@@ -29,7 +29,7 @@ except ImportError:  # Pure preprocessing/classification tests still work withou
     tkfont = None
     ImageTk = None
 
-from .features import extract_features_one
+from .features import extract_features_one, validate_image
 from .jelly import scores_one as jelly_scores
 from .models import KEY_147, KEY_154, byte_weight_matrix, scores_from_features
 
@@ -155,9 +155,7 @@ class Prediction:
 
 def classify_all(image: np.ndarray) -> list[Prediction]:
     """Run all three original models on one 28x28 uint8 image."""
-    image = np.asarray(image)
-    if image.shape != (MODEL_INPUT_SIZE, MODEL_INPUT_SIZE):
-        raise ValueError(f"Expected a 28x28 image, got {image.shape}")
+    image = validate_image(image)
     results: list[Prediction] = []
     for spec in MODELS:
         started = time.perf_counter()

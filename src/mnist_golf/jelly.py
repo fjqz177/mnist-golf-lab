@@ -13,6 +13,8 @@ from functools import lru_cache
 
 import numpy as np
 
+from .features import validate_image, validate_image_batch
+
 with warnings.catch_warnings():
     # The upstream Jelly interpreter contains a few regex/escape literals that
     # trigger SyntaxWarning on Python 3.12+. It is vendored unmodified.
@@ -33,6 +35,44 @@ def decode_jelly_bytes(text: str = JELLY_130) -> bytes:
     if missing:
         raise ValueError(f"Characters outside Jelly code page: {missing!r}")
     return bytes(ji.code_page.index(char) for char in text)
+
+
+def _validated_image(image: np.ndarray) -> np.ndarray:
+    image = validate_image(image)
+    if int(image.min()) == int(image.max()):
+        raise ValueError("Jelly program requires a non-constant 28x28 image")
+    return image
+
+
+def validate_predictions(
+    predictions: np.ndarray, *, expected_length: int
+) -> np.ndarray:
+    """Validate cached Jelly predictions and return them as int16."""
+    preds = np.asarray(predictions)
+    if preds.shape != (expected_length,):
+        raise ValueError(
+            f"Jelly predictions must have shape ({expected_length},), got {preds.shape}"
+        )
+    if not np.issubdtype(preds.dtype, np.integer):
+        raise ValueError(f"Jelly predictions must be integers, got dtype {preds.dtype}")
+    if expected_length and (int(preds.min()) < 0 or int(preds.max()) > 9):
+        raise ValueError("Jelly predictions must be digits in 0..9")
+    return preds.astype(np.int16)
+
+
+def verify_prediction_sample(
+    predictions: np.ndarray, images: np.ndarray, *, count: int = 8
+) -> None:
+    """Spot-check cached predictions against the current program and input data."""
+    sample_size = min(count, len(predictions), len(images))
+    if sample_size <= 0:
+        return
+    fresh = predict_many(np.asarray(images)[:sample_size])
+    if not np.array_equal(predictions[:sample_size], fresh):
+        raise ValueError(
+            "Jelly prediction cache does not match the current program or input data; "
+            "rerun `uv run python -m mnist_golf.evaluate --jelly run`."
+        )
 
 
 @lru_cache(maxsize=1)
@@ -61,9 +101,7 @@ def scores_one(image: np.ndarray) -> np.ndarray:
     this helper evaluates that verified prefix for the demo's distribution
     view. Higher scores win, and ``argmax(scores)`` equals :func:`predict_one`.
     """
-    image = np.asarray(image)
-    if image.shape != (28, 28):
-        raise ValueError(f"Expected a 28x28 image, got {image.shape}")
+    image = _validated_image(image)
     result = ji.variadic_chain(_score_program(), [image.astype(int).tolist()])
     scores = np.asarray(result, dtype=np.float64)
     if scores.shape != (10,):
@@ -73,9 +111,7 @@ def scores_one(image: np.ndarray) -> np.ndarray:
 
 def predict_one(image: np.ndarray) -> int:
     """Run the Jelly program on one 28x28 grayscale image."""
-    image = np.asarray(image)
-    if image.shape != (28, 28):
-        raise ValueError(f"Expected a 28x28 image, got {image.shape}")
+    image = _validated_image(image)
     # Jelly needs plain Python integers and a nested 28x28 list (not a flat 784
     # vector; a flat vector makes the program broadcast over rows).
     result = ji.variadic_chain(_compiled_program(), [image.astype(int).tolist()])
@@ -88,9 +124,7 @@ def predict_one(image: np.ndarray) -> int:
 
 def predict_many(images: np.ndarray, *, progress: int = 0) -> np.ndarray:
     """Run the Jelly program on a batch of images, returning int16 predictions."""
-    images = np.asarray(images)
-    if images.ndim != 3 or images.shape[1:] != (28, 28):
-        raise ValueError(f"Expected shape (N, 28, 28), got {images.shape}")
+    images = validate_image_batch(images)
     predictions = np.empty(len(images), dtype=np.int16)
     for index, image in enumerate(images):
         predictions[index] = predict_one(image)

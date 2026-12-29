@@ -16,8 +16,8 @@ import json
 
 import numpy as np
 
-from .data import load_mnist
-from .paths import repo_path
+from .data import load_train_mnist
+from .paths import default_formula_screen_result_path
 
 
 def build_candidates(x: np.ndarray) -> dict[str, np.ndarray]:
@@ -57,7 +57,7 @@ def main() -> None:
     from sklearn.linear_model import LogisticRegression
     from sklearn.preprocessing import StandardScaler
 
-    x_train, y_train, _, _ = load_mnist()
+    x_train, y_train = load_train_mnist()
     x = x_train[:5000].astype(np.float64)
     y = y_train[:5000].astype(int)
     candidates = build_candidates(x)
@@ -95,7 +95,7 @@ def main() -> None:
         ),
         "candidates": rows,
     }
-    path = repo_path("results", "formula_screening.json")
+    path = default_formula_screen_result_path()
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
     print("Top 8 formulas:")

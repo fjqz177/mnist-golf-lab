@@ -40,7 +40,7 @@ uv run ruff format --check .            # 检查代码格式
 uv run ruff check .                     # 基础 lint
 ```
 
-`uv sync --all-extras` 会安装 `pysr`、`scikit-learn` 等可选依赖；如果只做推理和测试，也可以 `uv sync --group dev`（基础依赖已包含 NumPy、SciPy、SymPy、Matplotlib、Pillow，dev 组固定 Ruff 版本）。锁文件为 `uv.lock`，Python 版本为 3.13。Ruff 只处理 Python 文件，本地重排格式用 `uv run ruff format .`；`docs/`、Markdown 与内置上游目录 `_jelly/`、`independent_search/` 已在 `pyproject.toml` 中排除，避免改写文档中的规范源码或上游代码。pytest 与 Ruff 的缓存写入已忽略的 `local/cache/`。
+`uv sync --all-extras` 会安装 `pysr`、`scikit-learn`（下限 `>=1.10`，代码使用 1.10 引入的 `LogisticRegression(alpha=...)`）等可选依赖；如果只做推理和测试，也可以 `uv sync --group dev`（基础依赖已包含 NumPy、SciPy、SymPy、Matplotlib、Pillow，dev 组固定 Ruff 版本）。锁文件为 `uv.lock`，Python 版本为 3.13。Ruff 只处理 Python 文件，本地重排格式用 `uv run ruff format .`；`docs/`、Markdown 与内置上游目录 `_jelly/`、`independent_search/` 已在 `pyproject.toml` 中排除，避免改写文档中的规范源码或上游代码。pytest 与 Ruff 的缓存写入已忽略的 `local/cache/`。`evaluate` 与 `visualize` 默认都要求已提交的 `results/own_train/key.bin` 存在，缺失会直接报错，不会静默省略 `own_trained_154`；`evaluate` 还会校验该 key 为 57 字节且只使用 93 字节可打印 ASCII 码表。
 
 ### 重新完整运行 130 字节 Jelly 程序（约 4 分钟）
 
@@ -48,7 +48,7 @@ uv run ruff check .                     # 基础 lint
 uv run python -m mnist_golf.evaluate --jelly run --output results/metrics.json
 ```
 
-默认 `--jelly auto` 会使用已经跑好的 `results/jelly_130_predictions.npy`；`--jelly run` 会用内置的 Jelly 解释器重新跑 10,000 张测试图。
+默认 `--jelly auto` 会使用已经跑好的 `results/jelly_130_predictions.npy`；`--jelly run` 会用内置的 Jelly 解释器重新跑 10,000 张测试图。`--jelly auto` 使用缓存时会校验形状、整数 dtype 与 0–9 取值，并用当前 Jelly 程序抽检前 8 张测试图；不一致会报 `ValueError` 并提示重跑 `uv run python -m mnist_golf.evaluate --jelly run`。`--jelly run` 通过原子替换写回缓存。
 
 ### 从零训练新的 57 字节模型
 
@@ -57,8 +57,9 @@ uv run python -m mnist_golf.train --outdir local/runs/own_train --trials 4
 ```
 
 - 训练耗时随系统负载变化：4 组实测 52–105 秒，8 组实测 106–156 秒（约 2–3 分钟）。
-- Windows 用户需安装带 `g++` 的 MSYS2（本次使用 MSYS2 UCRT64，g++ 16.2.0）；`blocks.py` 已处理 MinGW DLL 加载与缓存编译。
-- 训练只读取 60,000 张训练图的特征，测试集不进入训练文件；模型按训练损失选择。
+- Windows 用户需安装带 `g++` 的 MSYS2（本次使用 MSYS2 UCRT64，g++ 16.2.0）；`blocks.py` 已处理 MinGW DLL 加载，并在系统临时目录按 `blocks.cpp` 内容哈希缓存共享库（先写唯一临时文件再原子替换）；找不到 `g++`/`clang++` 会明确报错。
+- 训练准备 `prepare.py` 只访问训练划分：优先从 combined 特征缓存 `local/cache/features_mnist_154.npz` 只读取 `f_train`/`y_train` 键，否则读取独立的仅训练缓存 `local/cache/features_mnist_154_train.npz`，必要时才调用 `load_train_mnist()` 只加载官方训练 IDX 文件；只提供训练划分文件也能完成训练准备。生成的 `train.npz` 只含 `x`、`y`，测试集不进入训练；模型按训练损失选择。
+- `--trials` 必须为正整数（≥1），`--seed-offset` 必须为非负整数（≥0）；训练入口在导入 NumPy 前通过 `thread_env.py` 把未显式设置的 `OPENBLAS_NUM_THREADS`、`OMP_NUM_THREADS`、`MKL_NUM_THREADS` 默认为 `1`（已有显式设置不被覆盖）。
 - 本地重训结果写到已忽略的 `local/runs/own_train/`：`key.bin`、`trial*.bin`、`training_summary.json`；已提交的 8 组证据保留在 `results/own_train/`，不会被覆盖。
 
 本次 8 组选中的新 key：
@@ -77,6 +78,8 @@ uv run python -m mnist_golf.formula_screen   # 候选像素×导数公式筛选�
 uv run python -m mnist_golf.relaxation_demo   # 连续松弛 + 单字节坐标下降的教学基线（约 1 分钟）
 uv run python -m mnist_golf.visualize        # 重新生成 results/figures/*.png
 ```
+
+`visualize` 读取 Jelly 缓存时会做与 `evaluate --jelly auto` 相同的形状/取值校验与前 8 张抽样比对，并且要求 `results/own_train/key.bin` 存在（缺失报错，不会静默少画 `own_trained_154`）。
 
 ### 实时手写 demo
 
@@ -118,7 +121,10 @@ mnist-golf-lab/
 │   ├── jelly.py                     130 字节 Jelly 程序运行器
 │   ├── _jelly/                      Jelly 解释器（MIT 内置）
 │   ├── independent_search/          独立 57 字节训练器（MIT 改编）
-│   ├── paths.py                      默认路径锚定仓库根，显式相对路径按当前目录解析
+│   ├── paths.py                      所有默认路径的唯一来源：锚定仓库根，显式相对路径按当前目录解析
+│   ├── storage.py                    原子写 NPZ/NPY（精确路径，不自动加后缀）
+│   ├── cli.py                        CLI 正整数/非负整数参数校验
+│   ├── thread_env.py                 训练入口在导入 NumPy 前设置 BLAS/OpenMP 默认单线程环境变量
 │   ├── train.py                     训练入口
 │   ├── baseline.py                  无约束线性基线
 │   ├── formula_screen.py            候选公式筛选
@@ -133,7 +139,7 @@ mnist-golf-lab/
 │   └── logs/                        人工运行捕获的评测与训练日志
 ├── local/                           本机工作区（整个目录不提交）
 │   ├── data/raw/                    本地 MNIST 原始文件（由 data 命令下载）
-│   ├── cache/                       特征缓存、训练输入 train.npz、pytest/ruff 缓存
+│   ├── cache/                       特征缓存（含仅训练缓存 features_mnist_154_train.npz）、训练输入 train.npz、pytest/ruff 缓存
 │   └── runs/                        本地重训输出（默认 runs/own_train/）
 ├── tests/                           自动化核验
 └── .venv/                           uv 环境（不提交）
@@ -149,6 +155,8 @@ mnist-golf-lab/
 | 根目录配置文件（`pyproject.toml`、`uv.lock`、`.python-version`、`.gitignore`、`README.md`、`AGENTS.md`） | ✅ 提交 | 环境、依赖、文档与仓库约定 |
 | `local/` | ❌ 忽略 | 下载的 MNIST、特征缓存、训练中间文件、本地重训、pytest/ruff 缓存；删了可按命令重建 |
 | `.venv/`、`__pycache__/` | ❌ 忽略 | 运行环境与字节码缓存 |
+
+> **从旧布局升级的克隆：** 旧版的 `data/` 与 `artifacts/` 已不再是默认位置，也未被 `.gitignore` 忽略（例如 `data/raw/`、`artifacts/features_mnist_*.npz`、`artifacts/runs/`、`artifacts/own_train/current.npy`）。请一次性删除这些残留，或把需要保留的文件手动搬到 `local/` 对应位置（`local/data/raw/`、`local/cache/`、`local/runs/`）；数据、特征缓存与训练中间产物都可由对应命令按需重建。
 
 用 `git ls-files` 可以列出所有已提交文件；用 `git status --ignored --short` 可以查看被忽略的本机内容。`results/` 由脚本生成但刻意提交：别人拿到仓库无需重跑即可看到核验过的结果；重跑 `evaluate` / `visualize` 后若数字或图表变化，Git 会显示为改动，需确认后再提交。`local/` 永远不提交。
 

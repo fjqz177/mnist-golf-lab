@@ -17,7 +17,7 @@ import numpy as np
 
 from .features import load_or_build_features
 from .models import POWERS, TRAINABLE_BYTES
-from .paths import repo_path
+from .paths import default_relaxation_result_path
 
 
 def softmax(x: np.ndarray, axis: int = -1) -> np.ndarray:
@@ -162,7 +162,7 @@ def main() -> None:
         "key_utf8": key.decode("ascii"),
         "key_bytes": len(key),
     }
-    path = repo_path("results", "relaxation_demo.json")
+    path = default_relaxation_result_path()
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
     print(json.dumps(result, ensure_ascii=False, indent=2))

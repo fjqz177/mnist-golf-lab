@@ -10,19 +10,62 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
-from .data import load_mnist, repo_root
+from .data import load_mnist
 from .features import derivatives, extract_features_one, load_or_build_features
+from .jelly import validate_predictions, verify_prediction_sample
 from .models import (
+    KEY_147,
     KEY_154,
     byte_weight_matrix,
     predict_from_features,
+    validate_key_bytes,
+)
+from .paths import (
+    default_figures_dir,
+    default_jelly_predictions_path,
+    default_metrics_path,
+    default_trained_key_path,
 )
 
 
 def figure_dir() -> Path:
-    path = repo_root() / "results" / "figures"
+    path = default_figures_dir()
     path.mkdir(parents=True, exist_ok=True)
     return path
+
+
+def load_own_trained_key() -> bytes:
+    """Load the committed independent-training key; fail loudly if it is missing."""
+    path = default_trained_key_path()
+    if not path.is_file():
+        raise FileNotFoundError(
+            f"Trained key not found: {path}; independent training evidence is required"
+        )
+    try:
+        return validate_key_bytes(path.read_bytes())
+    except ValueError as exc:
+        raise ValueError(f"Trained key at {path} is invalid: {exc}") from exc
+
+
+def load_predictions(
+    f154_test: np.ndarray,
+    f147_test: np.ndarray,
+    x_test: np.ndarray,
+) -> dict[str, np.ndarray]:
+    """Build the four model prediction vectors used in the figures."""
+    predictions = {
+        "cranmer_154": predict_from_features(f154_test, byte_weight_matrix(KEY_154)),
+        "challenger_147": predict_from_features(f147_test, byte_weight_matrix(KEY_147)),
+        "jelly_130": validate_predictions(
+            np.load(default_jelly_predictions_path(), allow_pickle=False),
+            expected_length=len(x_test),
+        ),
+    }
+    verify_prediction_sample(predictions["jelly_130"], x_test)
+    predictions["own_trained_154"] = predict_from_features(
+        f154_test, byte_weight_matrix(load_own_trained_key())
+    )
+    return predictions
 
 
 def plot_weight_matrix(out: Path) -> None:
@@ -108,14 +151,18 @@ def confusion_matrix(y_true: np.ndarray, y_pred: np.ndarray) -> np.ndarray:
     return matrix
 
 
-def plot_confusions(
-    out: Path,
+def draw_confusions(
+    axes: np.ndarray,
     y_test: np.ndarray,
     predictions: dict[str, np.ndarray],
 ) -> None:
+    flat_axes = list(np.ravel(axes))
     names = list(predictions)
-    fig, axes = plt.subplots(2, 2, figsize=(10, 9))
-    for ax, name in zip(axes.ravel(), names):
+    if len(names) > len(flat_axes):
+        raise ValueError(
+            f"Expected at most {len(flat_axes)} prediction sets, got {len(names)}"
+        )
+    for ax, name in zip(flat_axes, names):
         matrix = confusion_matrix(y_test, predictions[name])
         ax.imshow(matrix, cmap="Blues")
         for i in range(10):
@@ -137,6 +184,17 @@ def plot_confusions(
         ax.set_ylabel("true class")
         ax.set_xticks(range(10))
         ax.set_yticks(range(10))
+    for ax in flat_axes[len(names) :]:
+        ax.set_visible(False)
+
+
+def plot_confusions(
+    out: Path,
+    y_test: np.ndarray,
+    predictions: dict[str, np.ndarray],
+) -> None:
+    fig, axes = plt.subplots(2, 2, figsize=(10, 9))
+    draw_confusions(axes, y_test, predictions)
     fig.suptitle("Test-set confusion matrices (10,000 images each)", y=1.0)
     fig.tight_layout()
     fig.savefig(out, dpi=170, bbox_inches="tight")
@@ -194,8 +252,8 @@ def plot_accuracy(out: Path, metrics: dict) -> None:
 
 def main() -> None:
     outdir = figure_dir()
-    x_train, y_train, x_test, y_test = load_mnist()
-    metrics_path = repo_root() / "results" / "metrics.json"
+    _, _, x_test, y_test = load_mnist()
+    metrics_path = default_metrics_path()
     if not metrics_path.exists():
         raise SystemExit(
             "Run `uv run python -m mnist_golf.evaluate` before visualize.py"
@@ -203,25 +261,9 @@ def main() -> None:
     import json
 
     metrics = json.loads(metrics_path.read_text(encoding="utf-8"))
-    f154_tr, _, f154_te, _ = load_or_build_features(variant="154")
-    f147_tr, _, f147_te, _ = load_or_build_features(variant="147")
-
-    # Pick an image that is correctly classified by both released programs.
-    key154 = byte_weight_matrix(KEY_154)
-    from .models import KEY_147
-
-    predictions = {
-        "cranmer_154": predict_from_features(f154_te, key154),
-        "challenger_147": predict_from_features(f147_te, byte_weight_matrix(KEY_147)),
-        "jelly_130": np.load(
-            repo_root() / "results" / "jelly_130_predictions.npy"
-        ).astype(np.int64),
-    }
-    own_key_path = repo_root() / "results" / "own_train" / "key.bin"
-    if own_key_path.exists():
-        predictions["own_trained_154"] = predict_from_features(
-            f154_te, byte_weight_matrix(own_key_path.read_bytes())
-        )
+    _, _, f154_te, _ = load_or_build_features(variant="154")
+    _, _, f147_te, _ = load_or_build_features(variant="147")
+    predictions = load_predictions(f154_te, f147_te, x_test)
     plot_weight_matrix(outdir / "weights_154.png")
     plot_pipeline(outdir / "pipeline_154.png", x_test[0])
     plot_confusions(outdir / "confusion_matrices.png", y_test, predictions)

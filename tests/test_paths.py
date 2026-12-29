@@ -1,17 +1,23 @@
 from __future__ import annotations
 
+import tomllib
 from pathlib import Path
 
 import numpy as np
 import pytest
 
+import mnist_golf.data as data_module
 import mnist_golf.evaluate as evaluate_module
+import mnist_golf.independent_search.prepare as prepare_module
 import mnist_golf.independent_search.search as search_module
 import mnist_golf.paths as paths_module
 import mnist_golf.train as train_module
-from mnist_golf.data import repo_root
 from mnist_golf.evaluate import _find_trained_key, _read_trained_key, evaluate
 from mnist_golf.paths import resolve_cli_path
+
+
+def test_data_reexports_repo_root_from_paths() -> None:
+    assert data_module.repo_root is paths_module.repo_root
 
 
 def test_resolve_cli_path_uses_repo_root_for_omitted_path(
@@ -19,8 +25,8 @@ def test_resolve_cli_path_uses_repo_root_for_omitted_path(
 ) -> None:
     monkeypatch.chdir(tmp_path)
 
-    assert resolve_cli_path(None, "results", "metrics.json") == (
-        repo_root() / "results" / "metrics.json"
+    assert resolve_cli_path(None, paths_module.default_metrics_path()) == (
+        paths_module.repo_root() / "results" / "metrics.json"
     )
 
 
@@ -29,10 +35,112 @@ def test_explicit_output_path_stays_relative_to_cwd(
 ) -> None:
     monkeypatch.chdir(tmp_path)
 
-    path = resolve_cli_path("out/metrics.json", "results", "metrics.json")
+    path = resolve_cli_path("out/metrics.json", paths_module.default_metrics_path())
 
     assert path == Path("out/metrics.json")
     assert path.resolve() == tmp_path / "out" / "metrics.json"
+
+
+def test_committed_path_helpers_anchor_to_fake_repo(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fake_repo = tmp_path / "repo"
+    monkeypatch.setattr(paths_module, "repo_root", lambda: fake_repo)
+
+    assert paths_module.results_dir() == fake_repo / "results"
+    assert paths_module.default_metrics_path() == fake_repo / "results" / "metrics.json"
+    assert paths_module.default_jelly_predictions_path() == (
+        fake_repo / "results" / "jelly_130_predictions.npy"
+    )
+    assert paths_module.default_figures_dir() == fake_repo / "results" / "figures"
+    assert paths_module.default_trained_key_path() == (
+        fake_repo / "results" / "own_train" / "key.bin"
+    )
+    assert paths_module.default_baseline_result_path() == (
+        fake_repo / "results" / "baseline_linear.json"
+    )
+    assert paths_module.default_formula_screen_result_path() == (
+        fake_repo / "results" / "formula_screening.json"
+    )
+    assert paths_module.default_relaxation_result_path() == (
+        fake_repo / "results" / "relaxation_demo.json"
+    )
+
+
+def test_local_path_helpers_anchor_to_fake_repo(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fake_repo = tmp_path / "repo"
+    monkeypatch.setattr(paths_module, "repo_root", lambda: fake_repo)
+
+    assert paths_module.local_dir() == fake_repo / "local"
+    assert paths_module.default_data_dir() == fake_repo / "local" / "data" / "raw"
+    assert paths_module.default_cache_dir() == fake_repo / "local" / "cache"
+    assert paths_module.default_feature_cache_path("154") == (
+        fake_repo / "local" / "cache" / "features_mnist_154.npz"
+    )
+    assert paths_module.default_feature_cache_path("147") == (
+        fake_repo / "local" / "cache" / "features_mnist_147.npz"
+    )
+    assert paths_module.default_train_feature_cache_path("154") == (
+        fake_repo / "local" / "cache" / "features_mnist_154_train.npz"
+    )
+    assert paths_module.default_train_feature_cache_path("147") == (
+        fake_repo / "local" / "cache" / "features_mnist_147_train.npz"
+    )
+    assert paths_module.default_train_npz_path() == (
+        fake_repo / "local" / "cache" / "train.npz"
+    )
+    assert paths_module.default_own_train_dir() == (
+        fake_repo / "local" / "runs" / "own_train"
+    )
+    local_helpers = [
+        paths_module.default_data_dir,
+        paths_module.default_cache_dir,
+        paths_module.default_feature_cache_path,
+        paths_module.default_train_feature_cache_path,
+        paths_module.default_train_npz_path,
+        paths_module.default_own_train_dir,
+    ]
+    for helper in local_helpers:
+        assert helper().is_relative_to(fake_repo / "local")
+
+
+def test_pytest_and_ruff_caches_are_configured_under_local_cache() -> None:
+    with (paths_module.repo_root() / "pyproject.toml").open("rb") as handle:
+        config = tomllib.load(handle)
+
+    pytest_cache = config["tool"]["pytest"]["ini_options"]["cache_dir"]
+    ruff_cache = config["tool"]["ruff"]["cache-dir"]
+
+    assert pytest_cache == "local/cache/pytest"
+    assert ruff_cache == "local/cache/ruff"
+    assert Path(pytest_cache).is_relative_to("local/cache")
+    assert Path(ruff_cache).is_relative_to("local/cache")
+
+
+def test_prepare_main_anchors_default_train_npz_to_repo_root(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fake_repo = tmp_path / "repo"
+    cwd = tmp_path / "cwd"
+    cwd.mkdir()
+    monkeypatch.chdir(cwd)
+    monkeypatch.setattr(paths_module, "repo_root", lambda: fake_repo)
+    captured: list[Path] = []
+
+    def fake_write_training_npz(path: str | Path) -> Path:
+        captured.append(Path(path))
+        return Path(path)
+
+    monkeypatch.setattr(prepare_module, "write_training_npz", fake_write_training_npz)
+
+    result = prepare_module.main()
+
+    expected = fake_repo / "local" / "cache" / "train.npz"
+    assert captured == [expected]
+    assert result == expected
+    assert not (cwd / "local").exists()
 
 
 def test_explicit_trained_key_missing_or_wrong_length_is_rejected(
@@ -49,6 +157,32 @@ def test_explicit_trained_key_missing_or_wrong_length_is_rejected(
     good = tmp_path / "good.bin"
     good.write_bytes(b"a" * 57)
     assert _read_trained_key(good) == b"a" * 57
+
+
+@pytest.mark.parametrize("payload", [b'"' * 57, b"\\" * 57])
+def test_read_trained_key_rejects_bytes_outside_codebook(
+    tmp_path: Path, payload: bytes
+) -> None:
+    path = tmp_path / "bad-codebook.bin"
+    path.write_bytes(payload)
+
+    with pytest.raises(ValueError, match="93-byte printable ASCII codebook"):
+        _read_trained_key(path)
+
+
+def test_default_trained_key_must_exist_and_uses_fake_repo(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fake_repo = tmp_path / "repo"
+    monkeypatch.setattr(paths_module, "repo_root", lambda: fake_repo)
+
+    with pytest.raises(FileNotFoundError, match="Trained key not found"):
+        _find_trained_key(None)
+
+    key_path = fake_repo / "results" / "own_train" / "key.bin"
+    key_path.parent.mkdir(parents=True)
+    key_path.write_bytes(b"a" * 57)
+    assert _find_trained_key(None) == key_path
 
 
 def test_evaluate_rejects_bad_trained_key_before_loading_data(

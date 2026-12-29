@@ -27,19 +27,21 @@
 
 ## 3. 实现归属与不可破坏的契约
 
+- 所有默认输入/输出路径只在 `src/mnist_golf/paths.py` 定义（提交产物在 `results/`，本机产物在 `local/`）；新增默认路径先在此命名，命令不要自行硬编码默认位置。
 - 特征公式与切片形状只在 `src/mnist_golf/features.py` 修改；权重生成与推理契约只在 `src/mnist_golf/models.py` 维护；130 文本、码表解码与输入约定只在 `src/mnist_golf/jelly.py` 维护。不要在脚本里复制“近似版本”。
 - `src/mnist_golf/_jelly/` 是上游 MIT 代码，`src/mnist_golf/independent_search/` 是保留 MIT 许可的改编代码；保持来源说明和许可证，除兼容/安全问题外不重排上游代码。
-- 训练入口只能读取训练集，模型与 trial 选择只能依据训练目标；测试集只用于最终报告。
+- 训练入口只能读取训练集，模型与 trial 选择只能依据训练目标；测试集只用于最终报告。训练准备只用只读训练接口 `load_train_mnist` / `load_or_build_train_features`（combined 缓存只读 `f_train`/`y_train` 键），`search.py` 只读 `local/cache/train.npz`（仅 `x`、`y`）；不要在训练路径调用会加载测试划分的 `load_mnist`。
+- `evaluate` 默认要求已提交的 `results/own_train/key.bin` 存在，并校验其为 57 字节且全部落在 93 字节可打印 ASCII 码表内；`--jelly auto` 会校验缓存形状/整数 dtype/0–9 取值并用当前程序抽检前 8 张测试图，不一致时提示重跑 `--jelly run`。
 - `results/own_train/` 是已提交的 8 组训练证据；本地重训默认写入已忽略的 `local/runs/own_train/`。其中的 `key.bin` 与 `trial*.bin` 是二进制 key，必须二进制读写，不能 `strip()` 或重新编码。
 - 数学不变量看似反直觉但都是模型定义；修改前读 `docs/02-math.md` 对应小节：
   1. 两次默认 `np.gradient` 得到 `(3,2,28,28)`，不是标准 Hessian；
   2. `irfftn` 默认对全部四轴变换，最后一轴长度为 54；
   3. 154 取 `.T[:,:3].flat[:57]`，147 取 `.T[:3,:3].flat` 共 54 个，且是 154 的前 54 个；
   4. 权重形状为 `(10,N)`，使用 `int64` 幂与二进制补码回绕；
-  5. 推理输入保持 0–255 `uint8`，不做归一化；分数为 `F @ W.T`，预测取 `argmin`；
+  5. 推理输入保持 0–255 `uint8`，不做归一化（公共入口对非 `uint8` 抛 `TypeError`）；分数为 `F @ W.T`，预测取 `argmin`；
   6. 可训练字节为 32–126 可打印 ASCII 去掉 `"` 与 `\`，共 93 个；
   7. `@` 与 `fft.irfftn` 必须紧邻；行数/字节数由测试锁定；
-  8. Jelly 程序接收嵌套 28×28 列表，不能传扁平 784 列表。
+  8. Jelly 程序接收嵌套 28×28 列表，不能传扁平 784 列表；常量图像（全 0 或全同值）会抛 `ValueError`。
 
 ## 4. 环境与验证
 
